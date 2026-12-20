@@ -8,7 +8,11 @@
 
     <meta name="description" content="Universal Runner Marketplace connects buyers with international suppliers and sourcing runners worldwide. Request products, compare quotations and coordinate international procurement and delivery.">
 
-    <meta name="theme-color" content="#00209F">\n    <link rel="manifest" href="/static/manifest.webmanifest">\n    <meta name="mobile-web-app-capable" content="yes">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#00209F">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
     <style>
         :root {
@@ -1586,5 +1590,14 @@
         });
     </script>
 
-    <script>\n        if ('serviceWorker' in navigator) {\n            window.addEventListener('load', function () {\n                navigator.serviceWorker.register('/static/service-worker.js').catch(function (error) {\n                    console.warn('URM offline support could not be enabled:', error);\n                });\n            });\n        }\n    </script>\n</body>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/static/service-worker.js').catch(function (error) {
+                    console.warn('URM offline support could not be enabled:', error);
+                });
+            });
+        }
+    </script>
+</body>
 </html>
