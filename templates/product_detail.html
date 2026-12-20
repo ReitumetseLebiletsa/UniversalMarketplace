@@ -526,6 +526,27 @@
                 min-height: 220px;
             }
         }
+        /* Extra-small screen safeguards */
+        body { overflow-x: hidden; }
+        .nav-container, .container, .layout, .panel { min-width: 0; }
+        .breadcrumb, .description, .detail, .trust { overflow-wrap: anywhere; }
+        input, textarea, button { max-width: 100%; }
+        @media (max-width: 500px) {
+            .nav-container { width: 94%; gap: 8px; }
+            .brand { min-width: 0; gap: 8px; }
+            .brand-name { overflow-wrap: anywhere; }
+            .breadcrumb { font-size: 12px; line-height: 1.5; }
+            .product-image { max-width: 100%; object-fit: contain; }
+            .product-facts { grid-template-columns: 1fr; }
+            .panel form { width: 100%; }
+            .panel input, .panel textarea { font-size: 16px; }
+            .submit-button { min-height: 48px; }
+        }
+        @media (max-width: 360px) {
+            .brand-tagline { display: none; }
+            .panel { padding: 15px; }
+            h1 { font-size: 23px; }
+        }
     </style>
 </head>
 
