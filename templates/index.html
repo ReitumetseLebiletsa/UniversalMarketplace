@@ -914,6 +914,32 @@
                 transition-duration: 0.01ms !important;
             }
         }
+    
+        /* B2B MARKETPLACE EXPERIENCE */
+        .market-topbar{background:#172337;color:#e7edf5;font-size:11px}
+        .market-topbar-inner{display:flex;justify-content:space-between;gap:12px;padding:9px 0;flex-wrap:wrap}
+        .market-topbar a{color:#fff;font-weight:700}
+        .market-search-row{display:flex;gap:0;align-items:center;flex:1;max-width:620px;border:2px solid var(--green);border-radius:12px;overflow:hidden;background:#fff}
+        .market-search-row input{min-width:0;flex:1;border:0;outline:0;padding:13px 15px;font-size:14px}
+        .market-search-row button{border:0;border-radius:0;padding:13px 18px;background:var(--green);color:white;font-weight:800;cursor:pointer}
+        .hero-market-tools{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 25px;max-width:740px}
+        .hero-market-tools .market-search-row{flex-basis:100%}
+        .market-chips{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+        .market-chip{border:1px solid rgba(255,255,255,.45);border-radius:25px;padding:7px 12px;color:#fff;background:rgba(255,255,255,.09);font-size:11px;font-weight:700}
+        .market-benefits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:32px 0}
+        .market-benefit{padding:18px;background:#fff;border:1px solid var(--border);border-radius:14px;display:flex;gap:12px;align-items:center}
+        .market-benefit .mb-icon{font-size:25px}.market-benefit strong{display:block;color:var(--dark-blue);font-size:12px}.market-benefit small{color:var(--muted);font-size:10px}
+        .market-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+        .market-quick-card{padding:19px;background:#fff;border:1px solid var(--border);border-radius:15px;transition:.2s}
+        .market-quick-card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#009543}
+        .market-quick-card .quick-icon{font-size:30px;margin-bottom:10px}.market-quick-card h3{font-size:14px;color:var(--dark-blue);margin-bottom:6px}.market-quick-card p{font-size:11px;color:var(--muted);line-height:1.7}.market-quick-card a{display:inline-block;color:var(--green);font-weight:900;font-size:11px;margin-top:12px}
+        .market-rfq-panel{display:grid;grid-template-columns:1.3fr 1fr;gap:25px;align-items:center;background:#effaf3;border:1px solid #ccebd7;border-radius:20px;padding:30px}
+        .market-rfq-panel h2{font-size:clamp(23px,3vw,32px);color:var(--dark-blue);line-height:1.2;margin-bottom:12px}.market-rfq-panel p{font-size:13px;color:#526477;line-height:1.8}
+        .rfq-steps{display:grid;gap:10px}.rfq-step{display:flex;gap:12px;align-items:center;background:#fff;border-radius:10px;padding:12px;font-size:12px;font-weight:700;color:#24344b}.rfq-step span{display:grid;place-items:center;background:#009543;color:white;border-radius:50%;width:27px;height:27px;flex-shrink:0}
+        .market-search-feedback{font-size:12px;color:var(--muted);margin:12px 0;display:none}
+        @media(max-width:850px){.market-benefits,.market-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.market-rfq-panel{grid-template-columns:1fr}}
+        @media(max-width:520px){.market-topbar-inner{justify-content:center;text-align:center}.market-benefits,.market-quick-grid{grid-template-columns:1fr}.market-search-row button{padding:12px}.market-search-row input{padding:12px 10px}}
+
     </style>
 </head>
 
@@ -1007,6 +1033,14 @@
                         delivery to their destinations.
                     </p>
 
+                    
+                    <div class="hero-market-tools">
+                        <form class="market-search-row" id="urmMarketplaceSearch" role="search">
+                            <input id="urmSearchInput" type="search" placeholder="Search products, equipment, or sourcing categories..." aria-label="Search marketplace categories" />
+                            <button type="submit">Search</button>
+                        </form>
+                        <div class="market-chips"><a class="market-chip" href="#categories">Industrial equipment</a><a class="market-chip" href="#categories">Electronics</a><a class="market-chip" href="#categories">Agriculture</a><a class="market-chip" href="#rfq">Wholesale sourcing</a></div>
+                    </div>
                     <div class="hero-buttons">
 
                         {% if current_user.is_authenticated and current_user.role == 'buyer' %}
@@ -1262,6 +1296,13 @@
             </div>
         </section>
 
+        
+        <section class="section section-light" id="marketplace-tools"><div class="container"><div class="section-heading"><div class="eyebrow">Built for wholesale buyers</div><h2>Everything you need to source smarter</h2><p>Move from discovery to sourcing requests, quotation review, and order coordination in one marketplace.</p></div><div class="market-quick-grid">
+            <article class="market-quick-card"><div class="quick-icon">🔎</div><h3>Discover sourcing categories</h3><p>Explore equipment, business supplies, electronics, agriculture and more.</p><a href="#categories">Browse categories →</a></article>
+            <article class="market-quick-card"><div class="quick-icon">🧾</div><h3>Request bulk quotations</h3><p>Tell us product specifications, quantity, budget guidance and destination.</p><a href="{{ url_for('request_product') }}">Create sourcing request →</a></article>
+            <article class="market-quick-card"><div class="quick-icon">🏭</div><h3>Supplier & runner network</h3><p>Coordinate sourcing with suppliers and marketplace runners for procurement support.</p><a href="{{ url_for('request_product') }}">Start sourcing →</a></article>
+            <article class="market-quick-card"><div class="quick-icon">📦</div><h3>Manage your requests</h3><p>Registered buyers can review their sourcing requests and quotations in their account.</p><a href="{% if current_user.is_authenticated %}{{ url_for('my_requests') }}{% else %}{{ url_for('login') }}{% endif %}">View buyer account →</a></article>
+        </div></div></section>
         <!-- GLOBAL SOURCING -->
         <section class="section">
             <div class="container">
@@ -1349,6 +1390,8 @@
             </div>
         </section>
 
+        
+        <section class="section" id="rfq"><div class="container"><div class="market-rfq-panel"><div><div class="eyebrow">Request for quotation · RFQ</div><h2>Have a product in mind? Let’s source it.</h2><p>Submit one clear request with your item, specifications, required quantity and delivery destination. Review quotation details and agreed terms before confirming a purchase. Prices and supplier availability are confirmed during sourcing.</p><div style="margin-top:20px"><a class="btn btn-green" href="{{ url_for('request_product') }}">Submit a sourcing request</a></div></div><div class="rfq-steps"><div class="rfq-step"><span>1</span> Describe the product and quantity</div><div class="rfq-step"><span>2</span> Receive sourcing options and quotations</div><div class="rfq-step"><span>3</span> Compare pricing and terms</div><div class="rfq-step"><span>4</span> Confirm purchasing and delivery details</div></div></div></div></section>
         <!-- CALL TO ACTION -->
         <section class="cta-section">
             <div class="container">
@@ -1480,6 +1523,26 @@
     <script>
         document.addEventListener("DOMContentLoaded", function () {
 
+            
+            const searchForm = document.getElementById("urmMarketplaceSearch");
+            const searchInput = document.getElementById("urmSearchInput");
+            if (searchForm && searchInput) {
+                searchForm.addEventListener("submit", function (event) {
+                    event.preventDefault();
+                    const query = searchInput.value.trim().toLowerCase();
+                    const cards = Array.from(document.querySelectorAll("#categories .category-card"));
+                    if (!query) { document.getElementById("categories")?.scrollIntoView({behavior:"smooth"}); return; }
+                    let matches = 0;
+                    cards.forEach(function(card) {
+                        const found = card.textContent.toLowerCase().includes(query);
+                        card.style.display = found ? "" : "none";
+                        if (found) matches++;
+                    });
+                    const heading = document.querySelector("#categories .section-heading h2");
+                    if (heading) heading.textContent = matches ? "Matching sourcing categories" : "No matching category found";
+                    document.getElementById("categories")?.scrollIntoView({behavior:"smooth"});
+                });
+            }
             const menuToggle = document.getElementById("menuToggle");
             const navLinks = document.getElementById("navLinks");
 
