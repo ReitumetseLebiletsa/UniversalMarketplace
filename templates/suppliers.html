@@ -70,6 +70,25 @@
             padding: 22px;
             border-radius: 10px;
         }
+        .actions { display:flex; flex-wrap:wrap; gap:10px; }
+        .actions a.button { margin:0; text-align:center; }
+        body { overflow-x:hidden; }
+        .table-wrap { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        .table-wrap table { min-width:650px; }
+        .supplier-tools { min-width:0; }
+        .supplier-tools input { min-width:min(220px, 100%); }
+        @media(max-width:600px) {
+            body { padding:12px; }
+            header { padding:18px; }
+            header h1 { font-size:21px; line-height:1.25; }
+            header p { margin-bottom:0; }
+            .actions { display:grid; grid-template-columns:1fr; }
+            .actions a.button { width:100%; padding:13px 12px; }
+            .supplier-tools { display:grid; grid-template-columns:1fr; }
+            .supplier-tools input { width:100%; min-width:0; font-size:16px; }
+            .supplier-count { align-self:start; }
+            th, td { padding:11px; }
+        }
     </style>
 </head>
 <body>
