@@ -345,7 +345,7 @@
                 animation: none !important;
             }
         }
-    </style>
+.catalog-toolbar{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(150px,.7fr) minmax(170px,.8fr);gap:12px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px;margin:18px 0 24px}.catalog-toolbar input,.catalog-toolbar select{width:100%;min-width:0;padding:12px;border:1px solid var(--border);border-radius:9px;background:#fff;color:var(--text);font:inherit;font-size:13px}.catalog-result-note{font-size:12px;color:var(--muted);margin:-8px 0 18px}.catalog-trust{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 20px;color:#38516a;font-size:12px;font-weight:700}.catalog-trust span{background:#eaf7ef;border:1px solid #cdebd7;padding:7px 10px;border-radius:20px}@media(max-width:650px){.catalog-toolbar{grid-template-columns:1fr}.catalog-toolbar input,.catalog-toolbar select{font-size:16px}}\n    </style>
 </head>
 
 <body>
@@ -387,13 +387,13 @@
             </span>
         </div>
 
-        {% if products %}
+<div class="catalog-trust"><span>✓ Sourcing support</span><span>✓ Lesotho &amp; South Africa</span><span>✓ Quotation confirmed before purchase</span></div><div class="catalog-toolbar" role="search"><input id="catalogSearch" type="search" placeholder="Search products in this category…" aria-label="Search products"><select id="catalogCountry" aria-label="Filter by country"><option value="">All sourcing countries</option><option value="Lesotho">Lesotho</option><option value="South Africa">South Africa</option></select><select id="catalogSort" aria-label="Sort products"><option value="featured">Sort: Featured</option><option value="price-asc">Price: Low to high</option><option value="price-desc">Price: High to low</option><option value="name">Name: A to Z</option></select></div><p class="catalog-result-note" id="catalogResultNote" aria-live="polite"></p>\n        {% if products %}
             <section
                 class="product-grid"
                 aria-label="Available products"
             >
                 {% for product in products %}
-                    <article class="product-card">
+                    <article class="product-card" data-name="{{ product.name|lower }}" data-country="{{ product.country }}" data-price="{{ product.price }}">
 
                         {% if product.image_url %}
                             <div class="product-image-wrap">
@@ -491,5 +491,5 @@
     <footer>
         Universal Runner Marketplace · Global Sourcing & Delivery
     </footer>
-</body>
+<script>(function(){const search=document.getElementById("catalogSearch"),country=document.getElementById("catalogCountry"),sort=document.getElementById("catalogSort"),grid=document.querySelector(".product-grid"),note=document.getElementById("catalogResultNote");if(!search||!country||!sort||!grid||!note)return;const cards=Array.from(grid.querySelectorAll(".product-card"));function applyFilters(){const query=search.value.trim().toLowerCase(),selected=country.value;let shown=0;cards.forEach(card=>{const ok=card.dataset.name.includes(query)&&(!selected||card.dataset.country===selected);card.hidden=!ok;if(ok)shown++;});const visible=cards.filter(card=>!card.hidden);if(sort.value==="price-asc")visible.sort((a,b)=>Number(a.dataset.price)-Number(b.dataset.price));if(sort.value==="price-desc")visible.sort((a,b)=>Number(b.dataset.price)-Number(a.dataset.price));if(sort.value==="name")visible.sort((a,b)=>a.dataset.name.localeCompare(b.dataset.name));visible.forEach(card=>grid.appendChild(card));note.textContent="Showing "+shown+" of "+cards.length+" listed products. Prices and availability may be confirmed during quotation.";}search.addEventListener("input",applyFilters);country.addEventListener("change",applyFilters);sort.addEventListener("change",applyFilters);applyFilters();})();</script>\n</body>
 </html>
