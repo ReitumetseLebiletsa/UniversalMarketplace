@@ -1,0 +1,19 @@
+{
+  "name": "Universal Runner Marketplace",
+  "short_name": "URM",
+  "description": "Discover products, connect with suppliers, request quotations and coordinate sourcing.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#00209F",
+  "icons": [
+    {
+      "src": "/static/urm-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

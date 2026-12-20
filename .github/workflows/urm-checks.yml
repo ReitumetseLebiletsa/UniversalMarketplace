@@ -1,0 +1,51 @@
+name: URM application checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/alibaba-style-marketplace]
+
+permissions:
+  contents: read
+
+jobs:
+  application-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile Python modules
+        run: python -m compileall -q app.py currency_service.py
+
+      - name: Smoke-test Flask application
+        env:
+          SECRET_KEY: ci-only-test-secret
+          DATABASE_URL: sqlite:///ci-test.db
+        run: |
+          python - <<'PY'
+          from app import app
+
+          app.config.update(TESTING=True)
+          client = app.test_client()
+          response = client.get("/health")
+
+          assert response.status_code == 200, response.get_data(as_text=True)
+          payload = response.get_json()
+          assert payload["status"] == "healthy", payload
+          assert payload["application"] == "Universal Runner Marketplace", payload
+          print("Flask health endpoint passed.")
+          PY

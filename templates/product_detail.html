@@ -207,6 +207,17 @@
             box-shadow: 0 5px 20px rgba(15,23,42,.045);
         }
 
+        /* B2B PRODUCT DETAIL ENHANCEMENTS */
+        .product-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}
+        .product-fact{border:1px solid var(--border);background:#F8FAFC;border-radius:11px;padding:13px}
+        .product-fact small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+        .product-fact strong{color:var(--dark-blue);font-size:14px;overflow-wrap:anywhere}
+        .price-caption{font-size:12px;color:var(--muted);margin-top:-12px;margin-bottom:18px}
+        .buyer-checklist{margin:18px 0 0;padding:16px;background:#F0FDF4;border:1px solid #D1FAE5;border-radius:11px}
+        .buyer-checklist strong{display:block;color:#14532D;font-size:13px;margin-bottom:7px}
+        .buyer-checklist ul{margin:0;padding-left:18px;color:#365348;font-size:12px;line-height:1.8}
+        @media(max-width:500px){.product-facts{grid-template-columns:1fr}}
+        
         /* PRODUCT IMAGE */
 
         .product-image {
@@ -631,6 +642,26 @@
             <div class="price">
                 {{ product.currency }} {{ "%.2f"|format(product.price) }}
             </div>
+            <p class="price-caption">Listed product price · Final landed cost is confirmed in your quotation.</p>
+
+            <div class="product-facts" aria-label="Product sourcing information">
+                <div class="product-fact">
+                    <small>Source location</small>
+                    <strong>{{ product.country or "To be confirmed" }}</strong>
+                </div>
+                <div class="product-fact">
+                    <small>Category</small>
+                    <strong>{{ product.category }}</strong>
+                </div>
+                <div class="product-fact">
+                    <small>Stock status</small>
+                    <strong>{% if product.stock_quantity > 0 %}Listed as in stock{% else %}Availability confirmation needed{% endif %}</strong>
+                </div>
+                <div class="product-fact">
+                    <small>Buying process</small>
+                    <strong>Enquiry &amp; quotation</strong>
+                </div>
+            </div>
 
             <div class="detail">
                 <strong>Source country:</strong>
@@ -654,6 +685,16 @@
             <p class="description">
                 {{ product.description or "Contact us for more information about this product." }}
             </p>
+
+            <div class="buyer-checklist">
+                <strong>Before placing an order</strong>
+                <ul>
+                    <li>Confirm product specifications and quantity.</li>
+                    <li>Ask about current availability and lead time.</li>
+                    <li>Review sourcing, shipping, customs and other charges in the quotation.</li>
+                    <li>Proceed only after you agree to the final price and terms.</li>
+                </ul>
+            </div>
 
             <div class="trust">
                 <strong>🌍 International sourcing and delivery</strong>
