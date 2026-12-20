@@ -56,6 +56,14 @@
             border-radius: 6px;
             margin: 15px 0;
         }
+        .supplier-tools{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+        .supplier-tools input{flex:1;min-width:220px;padding:12px 14px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:white}
+        .supplier-count{align-self:center;color:#475569;font-size:13px;font-weight:700}
+        tr[hidden]{display:none}
+        .table-wrap{box-shadow:0 4px 18px rgba(15,23,42,.05);border:1px solid #e1e5ec}
+        th{color:#00209F;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+        td{font-size:14px;vertical-align:top;overflow-wrap:anywhere}
+        @media(max-width:600px){body{padding:14px}.supplier-tools input{min-width:100%}header h1{font-size:22px}}
         .empty {
             background: white;
             margin-top: 15px;
@@ -84,6 +92,10 @@
     </div>
 
     {% if suppliers %}
+    <div class="supplier-tools">
+        <input type="search" id="supplierSearch" aria-label="Search suppliers" placeholder="Search supplier, country, contact or notes…">
+        <span class="supplier-count" id="supplierCount" aria-live="polite">{{ suppliers|length }} supplier(s)</span>
+    </div>
     <div class="table-wrap">
         <table>
             <thead>
@@ -97,8 +109,8 @@
             </thead>
             <tbody>
                 {% for supplier in suppliers %}
-                <tr>
-                    <td>{{ supplier.name }}</td>
+                <tr data-search="{{ (supplier.name ~ ' ' ~ supplier.country ~ ' ' ~ (supplier.contact_name or '') ~ ' ' ~ supplier.contact_details ~ ' ' ~ (supplier.notes or ''))|lower }}">
+                    <td><strong>{{ supplier.name }}</strong></td>
                     <td>{{ supplier.country }}</td>
                     <td>{{ supplier.contact_name or "—" }}</td>
                     <td>{{ supplier.contact_details }}</td>
@@ -115,5 +127,23 @@
     </div>
     {% endif %}
 </main>
+<script>
+(function () {
+    const input = document.getElementById("supplierSearch");
+    const count = document.getElementById("supplierCount");
+    if (!input || !count) return;
+    const rows = Array.from(document.querySelectorAll("tbody tr[data-search]"));
+    input.addEventListener("input", function () {
+        const query = input.value.trim().toLowerCase();
+        let visible = 0;
+        rows.forEach(function (row) {
+            const matches = row.dataset.search.includes(query);
+            row.hidden = !matches;
+            if (matches) visible += 1;
+        });
+        count.textContent = visible + " of " + rows.length + " supplier(s)";
+    });
+})();
+</script>
 </body>
 </html>
