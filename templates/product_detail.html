@@ -282,6 +282,56 @@
             background: #F7F9FC;
         }
 
+        .product-image {
+            cursor: zoom-in;
+        }
+        .product-image:focus-visible {
+            outline: 3px solid var(--blue);
+            outline-offset: 4px;
+        }
+        .image-zoom-dialog {
+            width: min(94vw, 1100px);
+            max-width: 94vw;
+            max-height: 92vh;
+            padding: 54px 16px 16px;
+            border: 1px solid rgba(255,255,255,.2);
+            border-radius: 16px;
+            background: #071126;
+            color: white;
+            overflow: auto;
+        }
+        .image-zoom-dialog::backdrop {
+            background: rgba(3, 9, 24, .88);
+        }
+        .image-zoom-dialog img {
+            display: block;
+            max-width: 100%;
+            max-height: calc(92vh - 90px);
+            width: auto;
+            height: auto;
+            margin: 0 auto;
+            object-fit: contain;
+        }
+        .image-zoom-close {
+            position: absolute;
+            top: 10px;
+            right: 12px;
+            min-width: 42px;
+            min-height: 42px;
+            border: 1px solid rgba(255,255,255,.35);
+            border-radius: 9px;
+            background: #fff;
+            color: #071126;
+            font-size: 22px;
+            cursor: pointer;
+        }
+        .image-zoom-hint {
+            margin: 8px 0 0;
+            color: #CBD5E1;
+            text-align: center;
+            font-size: 12px;
+        }
+
         .placeholder {
             min-height: 300px;
             display: grid;
@@ -706,6 +756,14 @@
                 <div class="placeholder">🛍️</div>
             {% endif %}
 
+            {% if product.image_url %}
+                <dialog class="image-zoom-dialog" id="productImageDialog" aria-label="Enlarged product image">
+                    <button class="image-zoom-close" id="closeProductImage" type="button" aria-label="Close enlarged image">×</button>
+                    <img id="enlargedProductImage" src="{{ product.image_url }}" alt="Enlarged view of {{ product.name }}">
+                    <p class="image-zoom-hint">Tap outside the image or press Escape to close.</p>
+                </dialog>
+            {% endif %}
+
             <div class="category">
                 {{ product.category }}
             </div>
@@ -1002,6 +1060,45 @@
                 status.textContent = "Copy was unavailable. Please copy the page address from your browser.";
                 copyButton.textContent = "Try copying again";
             }
+        });
+    });
+</script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const productImage = document.querySelector(".product-image");
+        const dialog = document.getElementById("productImageDialog");
+        const closeButton = document.getElementById("closeProductImage");
+
+        if (!productImage || !dialog || !closeButton || typeof dialog.showModal !== "function") return;
+
+        function openImage() {
+            if (!dialog.open) dialog.showModal();
+        }
+
+        productImage.setAttribute("tabindex", "0");
+        productImage.setAttribute("role", "button");
+        productImage.setAttribute("aria-haspopup", "dialog");
+        productImage.setAttribute("aria-label", "Enlarge product image");
+        productImage.addEventListener("click", openImage);
+        productImage.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openImage();
+            }
+        });
+        closeButton.addEventListener("click", function () {
+            dialog.close();
+            productImage.focus();
+        });
+        dialog.addEventListener("click", function (event) {
+            if (event.target === dialog) {
+                dialog.close();
+                productImage.focus();
+            }
+        });
+        dialog.addEventListener("close", function () {
+            productImage.focus();
         });
     });
 </script>
