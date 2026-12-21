@@ -362,7 +362,9 @@
             .hero { padding: 18px; }
             .product-image-wrap, .image-placeholder { height: 210px; }
         }
-    </style>
+    
+        .compare-select{display:flex;align-items:center;gap:9px;padding:12px 16px;background:#f4f8ff;border-bottom:1px solid var(--border);font-size:13px;font-weight:700;color:var(--blue-dark)}.compare-select input{width:18px;height:18px;accent-color:var(--green)}.compare-bar{position:sticky;bottom:12px;z-index:20;display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0;padding:14px 16px;background:#071744;color:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(7,23,68,.25)}.compare-bar.visible{display:flex}.compare-bar p{margin:0;font-size:14px}.compare-bar a{display:inline-block;padding:10px 15px;background:#009543;color:#fff;border-radius:8px;text-decoration:none;font-weight:800}.compare-bar a[aria-disabled="true"]{opacity:.55;pointer-events:none}@media(max-width:600px){.compare-bar{align-items:stretch}.compare-bar a{width:100%;text-align:center}}
+</style>
 </head>
 
 <body>
@@ -413,6 +415,7 @@
                 {% for product in products %}
                     <article class="product-card" data-name="{{ product.name|lower }}" data-country="{{ product.country }}" data-price="{{ product.price }}" data-created="{{ product.created_at.isoformat() if product.created_at else '' }}">
 
+                        <div class="compare-select"><input type="checkbox" class="compare-product" value="{{ product.id }}" aria-label="Compare {{ product.name }}"><span>Compare this product</span></div>
                         {% if product.image_url %}
                             <div class="product-image-wrap">
                                 <img
@@ -504,11 +507,65 @@
                 Submit a Sourcing Request
             </a>
         </section>
+    <div class="compare-bar" id="compareBar" aria-live="polite">
+        <p id="compareCount">0 products selected</p>
+        <a id="compareLink" href="{{ url_for('compare_products') }}" aria-disabled="true">Compare products (select 2–4)</a>
+    </div>
+
     </main>
 
     <footer>
         Universal Runner Marketplace · Global Sourcing & Delivery
     </footer>
 <script>(function(){const search=document.getElementById("catalogSearch"),country=document.getElementById("catalogCountry"),sort=document.getElementById("catalogSort"),grid=document.querySelector(".product-grid"),note=document.getElementById("catalogResultNote");if(!search||!country||!sort||!grid||!note)return;const cards=Array.from(grid.querySelectorAll(".product-card"));function applyFilters(){const query=search.value.trim().toLowerCase(),selected=country.value;let shown=0;cards.forEach(card=>{const ok=card.dataset.name.includes(query)&&(!selected||card.dataset.country===selected);card.hidden=!ok;if(ok)shown++;});const visible=cards.filter(card=>!card.hidden);if(sort.value==="newest")visible.sort((a,b)=>(b.dataset.created||"").localeCompare(a.dataset.created||""));if(sort.value==="price-asc")visible.sort((a,b)=>Number(a.dataset.price)-Number(b.dataset.price));if(sort.value==="price-desc")visible.sort((a,b)=>Number(b.dataset.price)-Number(a.dataset.price));if(sort.value==="name")visible.sort((a,b)=>a.dataset.name.localeCompare(b.dataset.name));visible.forEach(card=>grid.appendChild(card));note.textContent="Showing "+shown+" of "+cards.length+" listed products. Prices and availability may be confirmed during quotation.";}search.addEventListener("input",applyFilters);country.addEventListener("change",applyFilters);sort.addEventListener("change",applyFilters);applyFilters();})();</script>
+
+<script>
+(function () {
+    const STORAGE_KEY = "urmCompareProductIds";
+    const boxes = Array.from(document.querySelectorAll(".compare-product"));
+    const bar = document.getElementById("compareBar");
+    const count = document.getElementById("compareCount");
+    const link = document.getElementById("compareLink");
+    if (!boxes.length || !bar || !count || !link) return;
+
+    let selected = [];
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        if (Array.isArray(saved)) selected = saved.map(String).filter(id => /^\\d+$/.test(id)).slice(0, 4);
+    } catch (error) {
+        selected = [];
+    }
+
+    function render() {
+        boxes.forEach(box => { box.checked = selected.includes(String(box.value)); });
+        const total = selected.length;
+        bar.classList.toggle("visible", total > 0);
+        count.textContent = total + (total === 1 ? " product selected" : " products selected");
+        const ready = total >= 2 && total <= 4;
+        link.href = "{{ url_for('compare_products') }}" + (ready ? "?ids=" + encodeURIComponent(selected.join(",")) : "");
+        link.textContent = ready ? "Compare " + total + " products" : "Select " + (2 - total > 0 ? (2 - total) + " more" : "no more") + " product(s)";
+        link.setAttribute("aria-disabled", String(!ready));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(selected)); } catch (error) {}
+    }
+
+    boxes.forEach(box => {
+        box.addEventListener("change", function () {
+            const id = String(box.value);
+            if (box.checked) {
+                if (selected.length >= 4) {
+                    box.checked = false;
+                    count.textContent = "You can compare up to 4 products at a time.";
+                    return;
+                }
+                if (!selected.includes(id)) selected.push(id);
+            } else {
+                selected = selected.filter(item => item !== id);
+            }
+            render();
+        });
+    });
+    render();
+})();
+</script>
 </body>
 </html>

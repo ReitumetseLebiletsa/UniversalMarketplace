@@ -4940,6 +4940,39 @@ def toggle_product_published(product_id):
 # PUBLIC PRODUCT DETAIL PAGE
 # --------------------------------------------------
 
+@app.route("/compare")
+def compare_products():
+    raw_ids = request.args.get("ids", "")
+    product_ids = []
+
+    for value in raw_ids.split(",")[:4]:
+        value = value.strip()
+        if value.isdigit():
+            product_id = int(value)
+            if product_id not in product_ids:
+                product_ids.append(product_id)
+
+    products_by_id = {
+        product.id: product
+        for product in Product.query.filter(
+            Product.id.in_(product_ids),
+            Product.published.is_(True),
+        ).all()
+    } if product_ids else {}
+
+    products = [
+        products_by_id[product_id]
+        for product_id in product_ids
+        if product_id in products_by_id
+    ]
+
+    return render_template(
+        "compare_products.html",
+        products=products,
+        selected_count=len(product_ids),
+    )
+
+
 @app.route("/products/<int:product_id>")
 def product_detail(product_id):
     product = Product.query.filter_by(
