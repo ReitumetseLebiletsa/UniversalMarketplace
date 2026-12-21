@@ -1111,6 +1111,11 @@ def home():
     return render_template("index.html")
 
 
+@app.route("/how-to-use")
+def how_to_use():
+    return render_template("how_to_use.html")
+
+
 @app.route("/search")
 def marketplace_search():
     query = request.args.get("q", "").strip()
