@@ -688,6 +688,7 @@
                 {% if current_user.role == 'buyer' %}
                     <a href="{{ url_for('request_product') }}">Request Product</a>
                     <a href="{{ url_for('my_requests') }}">My Requests</a>
+                    <a href="{{ url_for('my_product_enquiries') }}">My Enquiries</a>
                     <a href="{{ url_for('list_quotations') }}">My Quotations</a>
                 {% endif %}
 
@@ -961,6 +962,7 @@
         {% if current_user.is_authenticated %}
             {% if current_user.role == 'buyer' %}
                 <a href="{{ url_for('my_requests') }}">My Requests</a>
+                <a href="{{ url_for('my_product_enquiries') }}">My Enquiries</a>
                 <a href="{{ url_for('list_quotations') }}">My Quotations</a>
             {% endif %}
         {% else %}

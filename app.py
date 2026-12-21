@@ -1671,6 +1671,30 @@ def my_requests():
 
 
 # --------------------------------------------------
+# BUYER'S PRODUCT ENQUIRIES
+# --------------------------------------------------
+
+@app.route("/my-enquiries")
+@login_required
+def my_product_enquiries():
+    if current_user.role != "buyer":
+        abort(403)
+
+    buyer_enquiries = (
+        ProductEnquiry.query
+        .join(Product)
+        .filter(ProductEnquiry.customer_user_id == current_user.id)
+        .order_by(ProductEnquiry.created_at.desc())
+        .all()
+    )
+
+    return render_template(
+        "my_enquiries.html",
+        enquiries=buyer_enquiries,
+    )
+
+
+# --------------------------------------------------
 # COMPANY DASHBOARD
 # --------------------------------------------------
 

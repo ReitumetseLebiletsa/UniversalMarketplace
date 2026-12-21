@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#00209F">
+    <title>My Product Enquiries | Universal Runner Marketplace</title>
+    <style>
+        :root {
+            --blue: #00209F;
+            --green: #009543;
+            --ink: #172033;
+            --muted: #64748b;
+            --line: #e2e8f0;
+            --surface: #ffffff;
+            --background: #f4f7fc;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--background);
+            color: var(--ink);
+            font-family: Arial, Helvetica, sans-serif;
+            line-height: 1.55;
+        }
+        header {
+            color: white;
+            background: var(--blue);
+            border-bottom: 5px solid var(--green);
+            padding: 22px max(18px, calc((100% - 1120px) / 2));
+        }
+        header strong { font-size: 18px; }
+        main { width: min(1120px, 94%); margin: 28px auto 54px; }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        h1 { margin: 0; color: var(--blue); font-size: clamp(25px, 4vw, 34px); }
+        .intro { color: var(--muted); margin: 5px 0 0; }
+        .actions { display: flex; flex-wrap: wrap; gap: 9px; }
+        .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 42px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .primary { background: var(--green); color: white; }
+        .secondary { background: white; color: var(--blue); border: 1px solid var(--line); }
+        .notice {
+            padding: 15px 17px;
+            background: #edf3ff;
+            border: 1px solid #d6e2ff;
+            border-left: 4px solid var(--blue);
+            border-radius: 10px;
+            color: #263b69;
+            margin: 18px 0;
+            font-size: 14px;
+        }
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            box-shadow: 0 5px 20px rgba(15,23,42,.04);
+            overflow: hidden;
+        }
+        .panel-heading {
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+        }
+        .panel-heading h2 { margin: 0; color: var(--blue); font-size: 18px; }
+        .count {
+            display: inline-flex;
+            min-width: 30px;
+            height: 30px;
+            align-items: center;
+            justify-content: center;
+            padding: 0 8px;
+            border-radius: 20px;
+            background: #e8f5ec;
+            color: #176b35;
+            font-weight: 700;
+        }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 720px; }
+        th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+        th { background: #f8fafc; color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: .45px; }
+        td { font-size: 13px; }
+        tbody tr:last-child td { border-bottom: 0; }
+        .product-name { color: var(--blue); font-weight: 700; }
+        .message { max-width: 280px; color: #475569; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .status {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 20px;
+            background: #e8eefc;
+            color: #1e3a8a;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .view-link { color: var(--green); font-weight: 700; text-decoration: none; }
+        .view-link:hover { text-decoration: underline; }
+        .empty { text-align: center; padding: 42px 20px; }
+        .empty h3 { margin: 0 0 7px; color: var(--blue); }
+        .empty p { max-width: 520px; margin: 0 auto 18px; color: var(--muted); }
+        footer { text-align: center; color: var(--muted); padding: 22px; font-size: 12px; }
+        @media (max-width: 600px) {
+            header { padding: 18px; }
+            main { width: 94%; margin-top: 20px; }
+            .topbar { align-items: stretch; }
+            .actions { display: grid; grid-template-columns: 1fr 1fr; }
+            .button { text-align: center; }
+            .panel-heading { padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+<header><strong>Universal Runner Marketplace</strong></header>
+<main>
+    <div class="topbar">
+        <div>
+            <h1>My Product Enquiries</h1>
+            <p class="intro">Follow the progress of questions you have sent about catalogue products.</p>
+        </div>
+        <div class="actions">
+            <a class="button secondary" href="{{ url_for('home') }}">Marketplace Home</a>
+            <a class="button primary" href="{{ url_for('list_quotations') }}">My Quotations</a>
+        </div>
+    </div>
+
+    <div class="notice">
+        <strong>How this works:</strong> Your enquiry is sent to the URM team. The status below changes as the team reviews it and follows up. A product enquiry is separate from a formal quotation; review <strong>My Quotations</strong> when an official quotation is sent to your account.
+    </div>
+
+    <section class="panel">
+        <div class="panel-heading">
+            <h2>Your enquiries</h2>
+            <span class="count">{{ enquiries|length }}</span>
+        </div>
+        {% if enquiries %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Enquiry</th>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Your message</th>
+                        <th>Status</th>
+                        <th>Submitted</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for enquiry in enquiries %}
+                    <tr>
+                        <td>#{{ enquiry.id }}</td>
+                        <td><span class="product-name">{{ enquiry.product.name }}</span></td>
+                        <td>{{ enquiry.quantity }}</td>
+                        <td><div class="message">{{ enquiry.message }}</div></td>
+                        <td><span class="status">{{ enquiry.status }}</span></td>
+                        <td>{{ enquiry.created_at.strftime('%d %b %Y') if enquiry.created_at else '—' }}</td>
+                        <td><a class="view-link" href="{{ url_for('product_detail', product_id=enquiry.product_id) }}">View product</a></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty">
+            <h3>You haven't sent a product enquiry yet.</h3>
+            <p>Browse the marketplace, open a product you are interested in, and send the URM team your question or quantity request. Enquiries sent while logged in will appear here.</p>
+            <a class="button primary" href="{{ url_for('home') }}">Browse products</a>
+        </div>
+        {% endif %}
+    </section>
+</main>
+<footer>Universal Runner Marketplace · International sourcing and delivery</footer>
+</body>
+</html>
