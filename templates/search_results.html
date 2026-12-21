@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Products | Universal Runner Marketplace</title>
+<meta name="description" content="Search listed wholesale products and sourcing categories at Universal Runner Marketplace.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#18243a;font:16px Arial,sans-serif}header{background:#00209f;color:white;padding:18px max(5%,calc((100% - 1100px)/2));border-bottom:5px solid #009543}header a{color:white;text-decoration:none;font-weight:bold}main{max-width:1100px;margin:28px auto;padding:0 18px}.back{color:#00209f;text-decoration:none;font-weight:bold}.intro{background:white;border:1px solid #dce4f0;border-radius:14px;padding:22px;margin:18px 0}.intro h1{color:#00209f;margin-top:0}.search{display:flex;gap:8px}.search input{flex:1;min-width:0;padding:13px;border:1px solid #bfcbdc;border-radius:8px;font-size:16px}.search button,.btn{border:0;border-radius:8px;background:#009543;color:white;padding:13px 17px;font-weight:bold;text-decoration:none;cursor:pointer}.count{color:#536176}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{background:white;border:1px solid #dce4f0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}.image{height:180px;background:#edf2f8;display:grid;place-items:center;color:#68768b;font-size:38px}.image img{width:100%;height:100%;object-fit:contain}.content{padding:16px;display:flex;flex-direction:column;gap:9px;flex:1}.content h2{font-size:18px;margin:0;color:#00209f}.meta{font-size:13px;color:#637086}.price{font-size:18px;font-weight:bold}.desc{font-size:14px;line-height:1.5;color:#4e5b70}.content .btn{margin-top:auto;text-align:center}.empty{background:white;border-radius:12px;padding:25px;line-height:1.6}.empty a{color:#00209f;font-weight:bold}@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){header{padding:16px}.intro{padding:16px}.search{flex-direction:column}.search button{width:100%}.grid{grid-template-columns:1fr}.image{height:200px}main{margin:20px auto}}
+</style>
+</head>
+<body><header><a href="/">Universal Runner Marketplace</a></header><main>
+<a class="back" href="/">← Back to marketplace</a>
+<section class="intro"><h1>Search marketplace products</h1><p>Search listed items by product name, category, description or source country.</p>
+<form class="search" action="{{ url_for('marketplace_search') }}" method="get"><input type="search" name="q" value="{{ query }}" maxlength="120" placeholder="e.g. solar panels, vehicle parts, machinery" aria-label="Search products" required><button type="submit">Search</button></form>
+<p class="count" aria-live="polite">{% if query %}{{ products|length }} result{% if products|length != 1 %}s{% endif %} for “{{ query }}”{% else %}Enter a search term to find listed products.{% endif %}</p>
+</section>
+{% if query and products %}
+<section class="grid" aria-label="Search results">{% for product in products %}
+<article class="card"><div class="image">{% if product.image_url %}<img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy" onerror="this.style.display='none';this.parentElement.textContent='🛍️'">{% else %}🛍️{% endif %}</div>
+<div class="content"><h2>{{ product.name }}</h2><div class="meta">{{ product.category }} · {{ product.country }}</div><div class="price">{{ product.currency }} {{ "%.2f"|format(product.price) }}</div><p class="desc">{{ product.description|truncate(180,true,'…') }}</p><a class="btn" href="{{ url_for('product_detail',product_id=product.id) }}">View product →</a></div></article>
+{% endfor %}</section>
+{% elif query %}<div class="empty"><h2>No listed products matched your search.</h2><p>Try another keyword or submit a sourcing request. Our team can explore products that are not yet listed.</p><a href="{{ url_for('request_product') }}">Request a product →</a></div>
+{% endif %}
+</main></body></html>
