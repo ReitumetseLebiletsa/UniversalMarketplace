@@ -127,6 +127,9 @@
 
         button:hover { background: var(--dark-green); }
 
+        .reply-link { display: inline-flex; align-items: center; justify-content: center; padding: 9px 12px; border-radius: 6px; background: var(--blue); color: white; text-decoration: none; font-weight: bold; font-size: 13px; white-space: nowrap; }
+        .reply-link:hover { background: #002b75; }
+
         .message {
             max-width: 260px;
             white-space: pre-wrap;
@@ -193,6 +196,7 @@
                     <th>Message</th>
                     <th>Status</th>
                     <th>Update Status</th>
+                    <th>Reply</th>
                 </tr>
             </thead>
 
@@ -261,6 +265,12 @@
 
                             <button type="submit">Save Status</button>
                         </form>
+                    </td>
+                    <td>
+                        <a class="reply-link"
+                           href="mailto:{{ enquiry.customer_email }}?subject={{ ('URM enquiry #' ~ enquiry.id ~ ' - ' ~ enquiry.product.name)|urlencode }}&body={{ ('Hello ' ~ enquiry.customer_name ~ ',\n\nThank you for contacting Universal Runner Marketplace about ' ~ enquiry.product.name ~ '.\n\nWe have received your enquiry for ' ~ enquiry.quantity ~ ' unit(s). Our team is reviewing the details and will follow up with you.\n\nKind regards,\nUniversal Runner Marketplace')|urlencode }}">
+                            Draft reply
+                        </a>
                     </td>
                 </tr>
             {% endfor %}
