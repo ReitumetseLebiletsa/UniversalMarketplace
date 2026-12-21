@@ -1085,8 +1085,8 @@
 
                     
                     <div class="hero-market-tools">
-                        <form class="market-search-row" id="urmMarketplaceSearch" role="search">
-                            <input id="urmSearchInput" type="search" placeholder="Search products, equipment, or sourcing categories..." aria-label="Search marketplace categories" />
+                        <form class="market-search-row" id="urmMarketplaceSearch" role="search" action="{{ url_for('marketplace_search') }}" method="get">
+                            <input id="urmSearchInput" name="q" type="search" maxlength="120" placeholder="Search products, equipment, or sourcing categories..." aria-label="Search marketplace products and categories" />
                             <button type="submit">Search</button>
                         </form>
                         <div class="market-chips"><a class="market-chip" href="#categories">Industrial equipment</a><a class="market-chip" href="#categories">Electronics</a><a class="market-chip" href="#categories">Agriculture</a><a class="market-chip" href="#rfq">Wholesale sourcing</a></div>
@@ -1574,25 +1574,7 @@
         document.addEventListener("DOMContentLoaded", function () {
 
             
-            const searchForm = document.getElementById("urmMarketplaceSearch");
-            const searchInput = document.getElementById("urmSearchInput");
-            if (searchForm && searchInput) {
-                searchForm.addEventListener("submit", function (event) {
-                    event.preventDefault();
-                    const query = searchInput.value.trim().toLowerCase();
-                    const cards = Array.from(document.querySelectorAll("#categories .category-card"));
-                    if (!query) { document.getElementById("categories")?.scrollIntoView({behavior:"smooth"}); return; }
-                    let matches = 0;
-                    cards.forEach(function(card) {
-                        const found = card.textContent.toLowerCase().includes(query);
-                        card.style.display = found ? "" : "none";
-                        if (found) matches++;
-                    });
-                    const heading = document.querySelector("#categories .section-heading h2");
-                    if (heading) heading.textContent = matches ? "Matching sourcing categories" : "No matching category found";
-                    document.getElementById("categories")?.scrollIntoView({behavior:"smooth"});
-                });
-            }
+            // Marketplace search submits to the server-side product search page.
             const menuToggle = document.getElementById("menuToggle");
             const navLinks = document.getElementById("navLinks");
 
