@@ -218,6 +218,58 @@
         .buyer-checklist ul{margin:0;padding-left:18px;color:#365348;font-size:12px;line-height:1.8}
         @media(max-width:500px){.product-facts{grid-template-columns:1fr}}
         
+        /* PRODUCT SHARING */
+        .product-share {
+            margin-top: 20px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: #F8FAFC;
+        }
+        .product-share h3 {
+            margin: 0 0 6px;
+            color: var(--dark-blue);
+            font-size: 16px;
+        }
+        .product-share p {
+            margin: 0 0 12px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .share-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .share-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: 10px 14px;
+            border: 0;
+            border-radius: 8px;
+            color: white;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+        }
+        .share-whatsapp { background: #168A45; }
+        .share-copy { background: var(--blue); }
+        .share-button:hover { filter: brightness(.94); }
+        .share-status {
+            min-height: 18px;
+            margin-top: 9px !important;
+            margin-bottom: 0 !important;
+            color: #14532D !important;
+        }
+        @media(max-width: 500px) {
+            .share-actions { display: grid; grid-template-columns: 1fr; }
+            .share-button { width: 100%; }
+        }
+
         /* PRODUCT IMAGE */
 
         .product-image {
@@ -730,6 +782,27 @@
                 charges before you confirm your purchase.
             </div>
 
+            <section class="product-share" aria-label="Share this product">
+                <h3>Share this product</h3>
+                <p>Send this product to someone or copy its link for later.</p>
+                <div class="share-actions">
+                    <a class="share-button share-whatsapp"
+                       id="shareWhatsApp"
+                       href="https://wa.me/?text={{ ('Take a look at ' ~ product.name ~ ': ' ~ request.url)|urlencode }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       aria-label="Share this product on WhatsApp">
+                        Share on WhatsApp
+                    </a>
+                    <button class="share-button share-copy"
+                            id="copyProductLink"
+                            type="button">
+                        Copy product link
+                    </button>
+                </div>
+                <p class="share-status" id="shareStatus" role="status" aria-live="polite"></p>
+            </section>
+
         </section>
 
         <!-- PRODUCT ENQUIRY -->
@@ -894,6 +967,42 @@
 
         });
 
+    });
+</script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const copyButton = document.getElementById("copyProductLink");
+        const status = document.getElementById("shareStatus");
+
+        if (!copyButton || !status) return;
+
+        copyButton.addEventListener("click", async function () {
+            const productUrl = window.location.href;
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(productUrl);
+                } else {
+                    const temporaryInput = document.createElement("textarea");
+                    temporaryInput.value = productUrl;
+                    temporaryInput.setAttribute("readonly", "");
+                    temporaryInput.style.position = "absolute";
+                    temporaryInput.style.left = "-9999px";
+                    document.body.appendChild(temporaryInput);
+                    temporaryInput.select();
+                    const copied = document.execCommand("copy");
+                    temporaryInput.remove();
+                    if (!copied) throw new Error("Copy command unavailable");
+                }
+
+                status.textContent = "Product link copied. You can now share it.";
+                copyButton.textContent = "Link copied ✓";
+            } catch (error) {
+                status.textContent = "Copy was unavailable. Please copy the page address from your browser.";
+                copyButton.textContent = "Try copying again";
+            }
+        });
     });
 </script>
 
