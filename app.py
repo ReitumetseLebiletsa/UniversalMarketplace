@@ -1110,6 +1110,33 @@ def admin_required(view_function):
 def home():
     return render_template("index.html")
 
+
+@app.route("/search")
+def marketplace_search():
+    query = request.args.get("q", "").strip()
+    products = []
+
+    if query:
+        if len(query) > 120:
+            query = query[:120]
+
+        term = "%" + query.replace("%", r"\\%").replace("_", r"\\_") + "%"
+        products = Product.query.filter(
+            Product.published.is_(True),
+            db.or_(
+                Product.name.ilike(term),
+                Product.category.ilike(term),
+                Product.description.ilike(term),
+                Product.country.ilike(term),
+            ),
+        ).order_by(Product.created_at.desc()).limit(100).all()
+
+    return render_template(
+        "search_results.html",
+        query=query,
+        products=products,
+    )
+
 # --------------------------------------------------
 # CATEGORY BROWSING
 # --------------------------------------------------
