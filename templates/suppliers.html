@@ -135,7 +135,15 @@
                     <td>{{ supplier.contact_name or "—" }}</td>
                     <td>{{ supplier.contact_details }}</td>
                     <td>{{ supplier.notes or "—" }}</td>
-                    <td>{% if supplier.storefront_enabled %}<a href="{{ url_for('public_supplier_storefront', supplier_id=supplier.id) }}">View storefront</a>{% else %}Private{% endif %}</td>
+                    <td>
+                        <form method="POST" action="{{ url_for('update_supplier_storefront', supplier_id=supplier.id) }}">
+                            <textarea name="public_description" rows="3" maxlength="2000" placeholder="Public business description" style="width:220px;max-width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px">{{ supplier.public_description or '' }}</textarea>
+                            <label style="display:block;margin:8px 0"><input type="checkbox" name="storefront_enabled" {% if supplier.storefront_enabled %}checked{% endif %}> Public storefront</label>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="button">Save</button>
+                            {% if supplier.storefront_enabled %}<p><a href="{{ url_for('public_supplier_storefront', supplier_id=supplier.id) }}">View public page</a></p>{% endif %}
+                        </form>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
