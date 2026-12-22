@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urm-offline-v1';
+const CACHE_NAME = 'urm-offline-v2';
 const OFFLINE_PAGE = '/static/offline.html';
 
 self.addEventListener('install', event => {

@@ -1127,6 +1127,13 @@ def admin_required(view_function):
 # HOME
 # --------------------------------------------------
 
+@app.after_request
+def allow_root_service_worker_scope(response):
+    if request.path == "/static/service-worker.js":
+        response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
 @app.route("/")
 def home():
     return render_template("index.html")
