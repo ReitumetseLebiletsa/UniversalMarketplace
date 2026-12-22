@@ -1903,6 +1903,23 @@ def public_supplier_storefront(supplier_id):
     return render_template("supplier_storefront.html", supplier=supplier, products=products)
 
 
+@app.route("/company/suppliers/<int:supplier_id>/storefront", methods=["POST"])
+@admin_required
+def update_supplier_storefront(supplier_id):
+    supplier = db.session.get(Supplier, supplier_id)
+    if supplier is None:
+        abort(404)
+    description = request.form.get("public_description", "").strip()
+    if len(description) > 2000:
+        flash("Public description must be 2,000 characters or fewer.", "error")
+        return redirect(url_for("list_suppliers"))
+    supplier.public_description = description or None
+    supplier.storefront_enabled = request.form.get("storefront_enabled") == "on"
+    db.session.commit()
+    flash(f"Public storefront settings updated for {supplier.name}.", "success")
+    return redirect(url_for("list_suppliers"))
+
+
 @app.route("/company/suppliers")
 @admin_required
 def list_suppliers():
