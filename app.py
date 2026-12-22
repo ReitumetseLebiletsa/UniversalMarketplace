@@ -255,6 +255,8 @@ class Supplier(db.Model):
     contact_name = db.Column(db.String(120), nullable=True)
     contact_details = db.Column(db.String(150), nullable=False)
     notes = db.Column(db.Text, nullable=True)
+    public_description = db.Column(db.Text, nullable=True)
+    storefront_enabled = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -714,6 +716,8 @@ class Product(db.Model):
 
     stock_quantity = db.Column(db.Integer, nullable=False, default=0)
     published = db.Column(db.Boolean, nullable=False, default=False)
+    supplier_id = db.Column(db.Integer, db.ForeignKey("supplier.id"), nullable=True, index=True)
+    supplier = db.relationship("Supplier", backref=db.backref("products", lazy=True))
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -893,6 +897,23 @@ def initialise_database():
                         print(
                             f"Added user column: {column_name}"
                         )
+
+        # --------------------------------------------------
+        # SAFE SUPPLIER STOREFRONT AND PRODUCT LINK COLUMNS
+        # --------------------------------------------------
+        if "supplier" in existing_tables:
+            supplier_columns = {column["name"] for column in inspector.get_columns("supplier")}
+            with db.engine.begin() as connection:
+                if "public_description" not in supplier_columns:
+                    connection.execute(text('ALTER TABLE supplier ADD COLUMN "public_description" TEXT'))
+                if "storefront_enabled" not in supplier_columns:
+                    connection.execute(text('ALTER TABLE supplier ADD COLUMN "storefront_enabled" BOOLEAN NOT NULL DEFAULT FALSE'))
+
+        if "product" in existing_tables:
+            product_columns = {column["name"] for column in inspector.get_columns("product")}
+            if "supplier_id" not in product_columns:
+                with db.engine.begin() as connection:
+                    connection.execute(text('ALTER TABLE product ADD COLUMN "supplier_id" INTEGER REFERENCES supplier(id)'))
 
         # --------------------------------------------------
         # 2. SAFE QUOTATION COLUMN MIGRATIONS
@@ -1832,6 +1853,12 @@ def add_supplier():
         contact_name = request.form.get("contact_name", "").strip()
         contact_details = request.form.get("contact_details", "").strip()
         notes = request.form.get("notes", "").strip()
+        public_description = request.form.get("public_description", "").strip()
+        storefront_enabled = request.form.get("storefront_enabled") == "on"
+
+        if len(public_description) > 2000:
+            flash("Public supplier description must be 2,000 characters or fewer.", "error")
+            return redirect(url_for("add_supplier"))
 
         if not name or not contact_details:
             flash(
@@ -1850,6 +1877,8 @@ def add_supplier():
             contact_name=contact_name or None,
             contact_details=contact_details,
             notes=notes or None,
+            public_description=public_description or None,
+            storefront_enabled=storefront_enabled,
         )
 
         db.session.add(supplier)
@@ -1859,6 +1888,36 @@ def add_supplier():
         return redirect(url_for("list_suppliers"))
 
     return render_template("supplier_form.html")
+
+
+@app.route("/suppliers")
+def public_supplier_directory():
+    suppliers = Supplier.query.filter_by(storefront_enabled=True).order_by(Supplier.name.asc()).all()
+    return render_template("supplier_directory.html", suppliers=suppliers)
+
+
+@app.route("/suppliers/<int:supplier_id>")
+def public_supplier_storefront(supplier_id):
+    supplier = Supplier.query.filter_by(id=supplier_id, storefront_enabled=True).first_or_404()
+    products = Product.query.filter_by(supplier_id=supplier.id, published=True).order_by(Product.created_at.desc()).all()
+    return render_template("supplier_storefront.html", supplier=supplier, products=products)
+
+
+@app.route("/company/suppliers/<int:supplier_id>/storefront", methods=["POST"])
+@admin_required
+def update_supplier_storefront(supplier_id):
+    supplier = db.session.get(Supplier, supplier_id)
+    if supplier is None:
+        abort(404)
+    description = request.form.get("public_description", "").strip()
+    if len(description) > 2000:
+        flash("Public description must be 2,000 characters or fewer.", "error")
+        return redirect(url_for("list_suppliers"))
+    supplier.public_description = description or None
+    supplier.storefront_enabled = request.form.get("storefront_enabled") == "on"
+    db.session.commit()
+    flash(f"Public storefront settings updated for {supplier.name}.", "success")
+    return redirect(url_for("list_suppliers"))
 
 
 @app.route("/company/suppliers")
@@ -4696,6 +4755,7 @@ def create_product():
         country = request.form.get("country", "").strip()
         currency = request.form.get("currency", "").strip().upper()
         image_url = request.form.get("image_url", "").strip()
+        supplier_id_text = request.form.get("supplier_id", "").strip()
         image_file = request.files.get("image_file")
 
         try:
@@ -4786,6 +4846,17 @@ def create_product():
                 filename=f"uploads/{filename}",
             )
 
+        supplier_id = None
+        if supplier_id_text:
+            try:
+                supplier_id = int(supplier_id_text)
+            except ValueError:
+                flash("Select a valid supplier or leave it unassigned.", "error")
+                return redirect(url_for("create_product"))
+            if db.session.get(Supplier, supplier_id) is None:
+                flash("The selected supplier could not be found.", "error")
+                return redirect(url_for("create_product"))
+
         product = Product(
             name=name,
             category=category,
@@ -4795,6 +4866,7 @@ def create_product():
             price=price,
             stock_quantity=stock_quantity,
             image_url=image_url or None,
+            supplier_id=supplier_id,
             published=False,
         )
 
@@ -4811,6 +4883,7 @@ def create_product():
     return render_template(
         "product_form.html",
         categories=MARKETPLACE_CATEGORIES,
+        suppliers=Supplier.query.order_by(Supplier.name.asc()).all(),
     )
 
 @app.route(
@@ -4835,6 +4908,7 @@ def edit_product(product_id):
         country = request.form.get("country", "").strip()
         currency = request.form.get("currency", "").strip().upper()
         image_url = request.form.get("image_url", "").strip()
+        supplier_id_text = request.form.get("supplier_id", "").strip()
         image_file = request.files.get("image_file")
 
         try:
@@ -4952,6 +5026,18 @@ def edit_product(product_id):
                 filename=f"uploads/{filename}",
             )
 
+        supplier_id = None
+        if supplier_id_text:
+            try:
+                supplier_id = int(supplier_id_text)
+            except ValueError:
+                flash("Select a valid supplier or leave it unassigned.", "error")
+                return redirect(url_for("edit_product", product_id=product.id))
+            if db.session.get(Supplier, supplier_id) is None:
+                flash("The selected supplier could not be found.", "error")
+                return redirect(url_for("edit_product", product_id=product.id))
+
+        product.supplier_id = supplier_id
         product.name = name
         product.category = category
         product.description = description
@@ -4970,6 +5056,7 @@ def edit_product(product_id):
         "product_form.html",
         product=product,
         categories=MARKETPLACE_CATEGORIES,
+        suppliers=Supplier.query.order_by(Supplier.name.asc()).all(),
     )
 
 

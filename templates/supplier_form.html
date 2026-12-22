@@ -149,6 +149,15 @@
             <input id="contact_details" name="contact_details"
                    required maxlength="150">
 
+            <label for="public_description">Public storefront description (optional)</label>
+            <textarea id="public_description" name="public_description" maxlength="2000" placeholder="Describe the supplier's business and the products they offer. This text is shown publicly only when the storefront is enabled."></textarea>
+
+            <label style="display:flex;align-items:center;gap:10px;margin-top:18px">
+                <input type="checkbox" name="storefront_enabled" style="width:auto">
+                Enable public supplier storefront
+            </label>
+            <p class="hint">Only the business name, country, this public description and published linked products are displayed. Phone numbers, email addresses, contact names and internal notes stay private.</p>
+
             <label for="notes">Products, brands or other notes</label>
             <textarea id="notes" name="notes"
                       placeholder="For example: Toyota spare parts, wholesale pricing, minimum order quantity..."></textarea>

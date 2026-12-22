@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suppliers | Universal Runner Marketplace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#17233b;font:16px Arial,sans-serif}header{background:#00209f;color:#fff;padding:22px 5%;border-bottom:5px solid #009543}header a{color:#fff;text-decoration:none;font-weight:800}main{max-width:1100px;margin:32px auto;padding:0 18px}.intro,.card{background:#fff;border:1px solid #dce4f0;border-radius:14px;padding:22px}.intro h1{margin:0 0 8px;color:#00209f}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}.card h2{margin:0 0 8px;color:#00209f;font-size:20px}.muted{color:#65738a;font-size:13px}.desc{line-height:1.7;color:#43516a;white-space:pre-line}.btn{display:inline-block;margin-top:12px;padding:11px 15px;background:#009543;color:white;text-decoration:none;border-radius:8px;font-weight:bold}.empty{background:#fff;padding:22px;border-radius:12px;margin-top:20px}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.grid{grid-template-columns:1fr}header{padding:18px}main{margin:20px auto}.intro,.card{padding:17px}}
+</style></head><body><header><a href="/">Universal Runner Marketplace</a></header><main>
+<section class="intro"><h1>Meet our suppliers</h1><p>Explore supplier businesses and the products they have made available on the marketplace.</p></section>
+{% if suppliers %}<section class="grid" aria-label="Public suppliers">{% for supplier in suppliers %}
+<article class="card"><h2>{{ supplier.name }}</h2><p class="muted">{{ supplier.country }}</p>{% if supplier.public_description %}<p class="desc">{{ supplier.public_description }}</p>{% else %}<p class="desc">Explore products from this supplier on Universal Runner Marketplace.</p>{% endif %}<a class="btn" href="{{ url_for('public_supplier_storefront', supplier_id=supplier.id) }}">View supplier products →</a></article>
+{% endfor %}</section>{% else %}<div class="empty"><h2>Supplier profiles are coming soon</h2><p>Our supplier directory will display businesses that have chosen to publish a storefront.</p></div>{% endif %}
+</main></body></html>
