@@ -124,6 +124,7 @@
                     <th>Contact person</th>
                     <th>Contact details</th>
                     <th>Notes</th>
+                    <th>Storefront</th>
                 </tr>
             </thead>
             <tbody>
@@ -134,6 +135,7 @@
                     <td>{{ supplier.contact_name or "—" }}</td>
                     <td>{{ supplier.contact_details }}</td>
                     <td>{{ supplier.notes or "—" }}</td>
+                    <td>{% if supplier.storefront_enabled %}<a href="{{ url_for('public_supplier_storefront', supplier_id=supplier.id) }}">View storefront</a>{% else %}Private{% endif %}</td>
                 </tr>
                 {% endfor %}
             </tbody>
