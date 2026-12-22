@@ -10,6 +10,7 @@
 
     <meta name="theme-color" content="#00209F">
     <link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/static/urm-app-icon.svg">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1118,6 +1119,9 @@
 
                         {% endif %}
 
+                        <button class="btn btn-outline-white" id="urmInstallApp" type="button" hidden>
+                            Install URM App
+                        </button>
                     </div>
 
                     <div class="hero-points">
@@ -1621,13 +1625,39 @@
     </script>
 
     <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/static/service-worker.js').catch(function (error) {
-                    console.warn('URM offline support could not be enabled:', error);
-                });
+        (function () {
+            const installButton = document.getElementById('urmInstallApp');
+            let installPrompt = null;
+
+            window.addEventListener('beforeinstallprompt', function (event) {
+                event.preventDefault();
+                installPrompt = event;
+                if (installButton) installButton.hidden = false;
             });
-        }
+
+            if (installButton) {
+                installButton.addEventListener('click', async function () {
+                    if (!installPrompt) return;
+                    installPrompt.prompt();
+                    await installPrompt.userChoice;
+                    installPrompt = null;
+                    installButton.hidden = true;
+                });
+            }
+
+            window.addEventListener('appinstalled', function () {
+                installPrompt = null;
+                if (installButton) installButton.hidden = true;
+            });
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker.register('/static/service-worker.js', { scope: '/' }).catch(function (error) {
+                        console.warn('URM offline support could not be enabled:', error);
+                    });
+                });
+            }
+        })();
     </script>
 </body>
 </html>
