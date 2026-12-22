@@ -493,6 +493,12 @@
                         <!-- QUOTATION -->
                         <td>
                             <strong>QT-{{ q.id }}</strong>
+                            {% if current_user.role == "buyer" %}
+                                <br>
+                                <a href="{{ url_for('buyer_quotation_detail', quotation_id=q.id) }}">
+                                    View full quotation
+                                </a>
+                            {% endif %}
                         </td>
 
                         <!-- REQUEST -->

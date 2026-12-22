@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quotation QT-{{ quotation.id }} | Universal Runner Marketplace</title>
+    <style>
+        :root { --blue:#00209F; --green:#009543; --ink:#17212b; --muted:#5b6573; --bg:#f3f6f8; --line:#e4e9ef; }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+        header { background:var(--blue); color:white; padding:24px 16px; }
+        .container { width:min(900px,94%); margin:22px auto; }
+        .topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+        h1,h2,h3,p { margin-top:0; }
+        .button { display:inline-block; border:0; border-radius:7px; padding:11px 15px; font-weight:700; text-decoration:none; cursor:pointer; font-size:14px; }
+        .primary { background:var(--green); color:white; }
+        .secondary { background:white; color:var(--blue); }
+        .danger { background:#b42318; color:white; }
+        .card { background:white; border:1px solid var(--line); border-radius:12px; padding:20px; margin:16px 0; box-shadow:0 2px 8px #1020300a; }
+        .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+        .item { padding:12px; border-radius:8px; background:#f7f9fb; min-width:0; }
+        .item span { display:block; color:var(--muted); font-size:12px; margin-bottom:4px; }
+        .item strong { overflow-wrap:anywhere; }
+        .total { background:#eef7f1; border:1px solid #cce7d5; }
+        .total strong { color:#126b36; font-size:25px; }
+        .notice { border-left:4px solid #d49a18; background:#fff8e7; padding:12px 14px; border-radius:6px; }
+        .actions { display:flex; gap:10px; flex-wrap:wrap; }
+        .muted { color:var(--muted); font-size:13px; }
+        .status { display:inline-block; padding:5px 10px; border-radius:20px; background:#e8eefb; color:var(--blue); font-size:13px; font-weight:700; }
+        @media(max-width:600px) { header {padding:18px 14px;} .container {width:calc(100% - 24px); margin:14px auto;} .card {padding:15px;} .grid {grid-template-columns:1fr;} .actions .button {width:100%; text-align:center;} }
+    </style>
+</head>
+<body>
+<header>
+    <div class="container" style="margin:0 auto;">
+        <div class="topbar">
+            <div>
+                <h1 style="margin-bottom:4px;">Quotation QT-{{ quotation.id }}</h1>
+                <p style="margin-bottom:0;">Review the details before making a decision.</p>
+            </div>
+            <a class="button secondary" href="{{ url_for('list_quotations') }}">Back to My Quotations</a>
+        </div>
+    </div>
+</header>
+<main class="container">
+    <section class="card">
+        <div class="topbar">
+            <div>
+                <h2>{{ sourcing_request.product_name }}</h2>
+                <p class="muted">Sourcing request UM-{{ sourcing_request.id }} · {{ sourcing_request.category }}</p>
+            </div>
+            <span class="status">{{ quotation.buyer_decision or quotation.status }}</span>
+        </div>
+        <div class="grid">
+            <div class="item"><span>Quantity requested</span><strong>{{ sourcing_request.quantity }}</strong></div>
+            <div class="item"><span>Supplier</span><strong>{{ quotation.supplier.name }} · {{ quotation.supplier.country }}</strong></div>
+            <div class="item"><span>Source country</span><strong>{{ sourcing_request.source_country }}</strong></div>
+            <div class="item"><span>Delivery country</span><strong>{{ sourcing_request.delivery_country }}</strong></div>
+        </div>
+        <h3 style="margin-top:18px;">Your product request</h3>
+        <p>{{ sourcing_request.description }}</p>
+    </section>
+
+    <section class="card">
+        <h2>Quotation price breakdown</h2>
+        <div class="grid">
+            <div class="item"><span>Product cost</span><strong>{{ "%.2f"|format(quotation.product_cost or 0) }} {{ quotation.currency }}</strong></div>
+            <div class="item"><span>Sourcing fee</span><strong>{{ "%.2f"|format(quotation.sourcing_fee or 0) }} {{ quotation.currency }}</strong></div>
+            <div class="item">
+                <span>Shipping {% if quotation.shipping_status == "Confirmed" %}(confirmed){% else %}(estimate){% endif %}</span>
+                <strong>
+                    {% if quotation.shipping_status == "Confirmed" %}
+                        {{ "%.2f"|format(quotation.shipping_confirmed_cost or 0) }} {{ quotation.shipping_currency or quotation.currency }}
+                    {% else %}
+                        {{ "%.2f"|format(quotation.shipping_estimated_cost or quotation.delivery_cost or 0) }} {{ quotation.shipping_currency or quotation.currency }}
+                    {% endif %}
+                </strong>
+            </div>
+            <div class="item"><span>Other costs</span><strong>{{ "%.2f"|format(quotation.other_costs or 0) }} {{ quotation.currency }}</strong></div>
+            <div class="item"><span>Discount</span><strong>{{ "%.2f"|format(quotation.discount_amount or 0) }} {{ quotation.currency }}</strong></div>
+            <div class="item total"><span>Total quoted price</span><strong>{{ "%.2f"|format(quotation.selling_price or 0) }} {{ quotation.currency }}</strong></div>
+        </div>
+        {% if quotation.shipping_status != "Confirmed" %}
+            <p class="notice" style="margin-top:16px;">Shipping is currently an estimate and may change when the final shipping cost is confirmed. Please review this before approving.</p>
+        {% elif quotation.freight_provider %}
+            <p class="muted" style="margin-top:14px;">Freight provider: {{ quotation.freight_provider }}</p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Payment and validity</h2>
+        <div class="grid">
+            <div class="item"><span>Payment plan</span><strong>{{ quotation.payment_plan|replace('_',' ')|title }}</strong></div>
+            <div class="item"><span>Deposit percentage</span><strong>{{ "%.0f"|format(quotation.deposit_percent or 0) }}%</strong></div>
+            <div class="item"><span>Quotation currency</span><strong>{{ quotation.currency }}</strong></div>
+            <div class="item"><span>Valid until</span><strong>{% if quotation.expires_at %}{{ quotation.expires_at.strftime("%d %b %Y, %H:%M") }} UTC{% else %}No expiry date recorded{% endif %}</strong></div>
+        </div>
+        {% if quotation.expires_at and quotation.expires_at <= now and not quotation.buyer_decision %}
+            <p class="notice" style="margin-top:16px;">This quotation has expired. You can no longer approve or reject it. Please contact URM for an updated quotation.</p>
+        {% endif %}
+        <p class="muted" style="margin-top:14px;">Any currency conversion shown elsewhere is for display only. The original quotation and payment currency above remains the transaction currency.</p>
+    </section>
+
+    <section class="card">
+        <h2>Your response</h2>
+        {% if quotation.buyer_decision == "Approved" %}
+            <p>Your quotation has been approved and an order has been created.</p>
+            <a class="button primary" href="{{ url_for('buyer_orders') }}">View My Orders</a>
+        {% elif quotation.buyer_decision == "Rejected" %}
+            <p>You have rejected this quotation. If your requirements have changed, please contact URM to discuss a revised quotation.</p>
+        {% elif quotation.status == "Sent" and (quotation.expires_at is none or quotation.expires_at > now) %}
+            <p>When you approve, URM creates an order for you. Reject only if you do not wish to proceed with this quotation.</p>
+            <div class="actions">
+                <form method="POST" action="{{ url_for('buyer_quotation_decision', quotation_id=quotation.id) }}" onsubmit="return confirm('Approve this quotation and create an order?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="decision" value="approve">
+                    <button class="button primary" type="submit">Approve quotation</button>
+                </form>
+                <form method="POST" action="{{ url_for('buyer_quotation_decision', quotation_id=quotation.id) }}" onsubmit="return confirm('Reject this quotation?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="decision" value="reject">
+                    <button class="button danger" type="submit">Reject quotation</button>
+                </form>
+            </div>
+        {% else %}
+            <p>This quotation is not currently open for a buyer decision.</p>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

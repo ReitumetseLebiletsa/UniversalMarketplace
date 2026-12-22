@@ -3128,6 +3128,38 @@ def buyer_quotation_decision(quotation_id):
     )
 
 
+@app.route("/my-quotations/<int:quotation_id>")
+@login_required
+def buyer_quotation_detail(quotation_id):
+    if current_user.role != "buyer":
+        abort(403)
+
+    quotation = (
+        Quotation.query
+        .join(
+            SourcingRequest,
+            Quotation.sourcing_request_id == SourcingRequest.id,
+        )
+        .filter(
+            Quotation.id == quotation_id,
+            SourcingRequest.buyer_user_id == current_user.id,
+            Quotation.status == "Sent",
+        )
+        .first()
+    )
+
+    # Return 404 for quotations that do not belong to this buyer.
+    if quotation is None:
+        abort(404)
+
+    return render_template(
+        "buyer_quotation_detail.html",
+        quotation=quotation,
+        sourcing_request=quotation.sourcing_request,
+        now=datetime.utcnow(),
+    )
+
+
 # --------------------------------------------------
 # QUOTATION LIST — ADMIN ALL / BUYER OWN ONLY
 # Includes payment summaries for each quotation
