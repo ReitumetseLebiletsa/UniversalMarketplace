@@ -1892,8 +1892,33 @@ def add_supplier():
 
 @app.route("/suppliers")
 def public_supplier_directory():
-    suppliers = Supplier.query.filter_by(storefront_enabled=True).order_by(Supplier.name.asc()).all()
-    return render_template("supplier_directory.html", suppliers=suppliers)
+    search_term = request.args.get("q", "").strip()[:100]
+    query = Supplier.query.filter_by(storefront_enabled=True)
+
+    if search_term:
+        pattern = f"%{search_term}%"
+        query = query.filter(
+            db.or_(
+                Supplier.name.ilike(pattern),
+                Supplier.country.ilike(pattern),
+                Supplier.public_description.ilike(pattern),
+            )
+        )
+
+    suppliers = query.order_by(Supplier.name.asc()).all()
+    product_counts = {
+        supplier.id: Product.query.filter_by(
+            supplier_id=supplier.id,
+            published=True,
+        ).count()
+        for supplier in suppliers
+    }
+    return render_template(
+        "supplier_directory.html",
+        suppliers=suppliers,
+        product_counts=product_counts,
+        search_term=search_term,
+    )
 
 
 @app.route("/suppliers/<int:supplier_id>")
