@@ -1,4 +1,5 @@
 import os
+import hashlib
 import requests
 import uuid
 import math
@@ -1364,7 +1365,7 @@ def forgot_password():
         # Keep responses generic so the form does not disclose registered accounts.
         if user and user.is_active:
             token = _password_reset_serializer().dumps(
-                {"user_id": user.id, "password_hash": user.password_hash}
+                {"user_id": user.id, "password_hash_digest": hashlib.sha256(user.password_hash.encode("utf-8")).hexdigest()}
             )
             base_url = os.environ.get(
                 "APP_BASE_URL", "https://universalrunnermarketplace.com"
@@ -1398,7 +1399,7 @@ def reset_password(token):
         return redirect(url_for("forgot_password"))
 
     user = db.session.get(User, payload.get("user_id"))
-    if not user or not user.is_active or user.password_hash != payload.get("password_hash"):
+    if not user or not user.is_active or hashlib.sha256(user.password_hash.encode("utf-8")).hexdigest() != payload.get("password_hash_digest"):
         flash("This password-reset link is invalid or has already been used.", "error")
         return redirect(url_for("forgot_password"))
 
