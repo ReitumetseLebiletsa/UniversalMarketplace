@@ -1,4 +1,5 @@
 import os
+import requests
 import uuid
 import math
 from pathlib import Path
@@ -32,6 +33,7 @@ from currency_service import get_exchange_rate, CurrencyServiceError
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 
 
@@ -1296,6 +1298,124 @@ def register():
             return redirect(url_for("login"))
 
     return render_template("register.html")
+
+
+# --------------------------------------------------
+# PASSWORD RECOVERY — EMAIL RESET LINK
+# --------------------------------------------------
+
+PASSWORD_RESET_MAX_AGE = 30 * 60  # 30 minutes
+
+
+def _password_reset_serializer():
+    return URLSafeTimedSerializer(
+        app.config["SECRET_KEY"],
+        salt="urm-password-reset-v1",
+    )
+
+
+def _send_password_reset_email(user, reset_url):
+    api_key = os.environ.get("RESEND_API_KEY")
+    sender = os.environ.get("RESEND_FROM_EMAIL")
+    if not api_key or not sender:
+        app.logger.error(
+            "Password recovery email is not configured: RESEND_API_KEY "
+            "and RESEND_FROM_EMAIL are required."
+        )
+        return False
+
+    response = requests.post(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "from": sender,
+            "to": [user.email],
+            "subject": "Reset your Universal Runner Marketplace password",
+            "html": (
+                "<p>We received a request to reset your URM password.</p>"
+                f'<p><a href="{reset_url}">Reset your password</a></p>'
+                "<p>This link expires in 30 minutes and can only be used once.</p>"
+                "<p>If you did not request this, you can ignore this email.</p>"
+            ),
+        },
+        timeout=10,
+    )
+    if response.status_code not in (200, 201):
+        app.logger.error(
+            "Resend password-reset delivery failed with HTTP %s.",
+            response.status_code,
+        )
+        return False
+    return True
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if current_user.is_authenticated:
+        return redirect(url_for("home"))
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        user = User.query.filter(db.func.lower(User.email) == email).first()
+
+        # Keep responses generic so the form does not disclose registered accounts.
+        if user and user.is_active:
+            token = _password_reset_serializer().dumps(
+                {"user_id": user.id, "password_hash": user.password_hash}
+            )
+            base_url = os.environ.get(
+                "APP_BASE_URL", "https://universalrunnermarketplace.com"
+            ).rstrip("/")
+            reset_url = f"{base_url}{url_for('reset_password', token=token)}"
+            try:
+                _send_password_reset_email(user, reset_url)
+            except requests.RequestException:
+                app.logger.exception("Password-reset email request failed.")
+        flash(
+            "If an active account matches that email address, a password-reset "
+            "email will be sent. Please check your inbox.",
+            "info",
+        )
+        return redirect(url_for("forgot_password"))
+
+    return render_template("forgot_password.html")
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    try:
+        payload = _password_reset_serializer().loads(
+            token, max_age=PASSWORD_RESET_MAX_AGE
+        )
+    except SignatureExpired:
+        flash("This password-reset link has expired. Please request a new one.", "error")
+        return redirect(url_for("forgot_password"))
+    except BadSignature:
+        flash("This password-reset link is invalid. Please request a new one.", "error")
+        return redirect(url_for("forgot_password"))
+
+    user = db.session.get(User, payload.get("user_id"))
+    if not user or not user.is_active or user.password_hash != payload.get("password_hash"):
+        flash("This password-reset link is invalid or has already been used.", "error")
+        return redirect(url_for("forgot_password"))
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        if len(password) < 12:
+            flash("Password must be at least 12 characters.", "error")
+        elif password != confirm_password:
+            flash("Passwords do not match.", "error")
+        else:
+            user.set_password(password)
+            db.session.commit()
+            flash("Your password has been reset. You can now log in.", "success")
+            return redirect(url_for("login"))
+
+    return render_template("reset_password.html")
 
 
 # --------------------------------------------------
