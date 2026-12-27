@@ -1345,11 +1345,14 @@ def _send_password_reset_email(user, reset_url):
         timeout=10,
     )
     if response.status_code not in (200, 201):
+        # Log a bounded provider response for diagnosis; never log credentials or recipient data.
         app.logger.error(
-            "Resend password-reset delivery failed with HTTP %s.",
+            "Resend password-reset delivery failed: HTTP %s; response=%s",
             response.status_code,
+            response.text[:500],
         )
         return False
+    app.logger.info("Resend accepted the password-reset email (HTTP %s).", response.status_code)
     return True
 
 
@@ -1363,6 +1366,10 @@ def forgot_password():
         user = User.query.filter(db.func.lower(User.email) == email).first()
 
         # Keep responses generic so the form does not disclose registered accounts.
+        app.logger.info(
+            "Password recovery request received; matching_active_account=%s.",
+            bool(user and user.is_active),
+        )
         if user and user.is_active:
             token = _password_reset_serializer().dumps(
                 {"user_id": user.id, "password_hash_digest": hashlib.sha256(user.password_hash.encode("utf-8")).hexdigest()}
