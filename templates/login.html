@@ -108,6 +108,10 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit">Log In</button>
         </form>
+
+        <p style="margin-top: 16px;">
+            <a href="{{ url_for('forgot_password') }}">Forgot Password?</a>
+        </p>
     </main>
 </body>
 </html>
