@@ -48,4 +48,16 @@ jobs:
           assert payload["status"] == "healthy", payload
           assert payload["application"] == "Universal Runner Marketplace", payload
           print("Flask health endpoint passed.")
+
+          login_response = client.get("/login")
+          assert login_response.status_code == 200
+          assert b"Forgot Password?" in login_response.data
+
+          forgot_response = client.get("/forgot-password")
+          assert forgot_response.status_code == 200
+
+          invalid_token_response = client.get("/reset-password/not-a-valid-token")
+          assert invalid_token_response.status_code == 302
+          assert "/forgot-password" in invalid_token_response.headers["Location"]
+          print("Password recovery route smoke checks passed.")
           PY
