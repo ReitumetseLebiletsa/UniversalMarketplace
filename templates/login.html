@@ -58,6 +58,10 @@
         }
 
         button:hover { background: #087737; }
+        .password-field { display: flex; gap: 8px; align-items: stretch; }
+        .password-field input { flex: 1; min-width: 0; }
+        .password-field .password-toggle { width: auto; margin: 0; padding: 0 12px; white-space: nowrap; background: #00209F; font-size: 14px; }
+        .password-field .password-toggle:hover { background: #00166f; }
 
         .message {
             padding: 10px;
@@ -103,8 +107,12 @@
                    autocomplete="username" required>
 
             <label for="password">Password</label>
-            <input id="password" name="password" type="password"
-                   autocomplete="current-password" required>
+            <div class="password-field">
+                <input id="password" name="password" type="password"
+                       autocomplete="current-password" required>
+                <button class="password-toggle" type="button"
+                        aria-controls="password" aria-pressed="false">Show password</button>
+            </div>
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit">Log In</button>
         </form>
@@ -113,5 +121,16 @@
             <a href="{{ url_for('forgot_password') }}">Forgot Password?</a>
         </p>
     </main>
+    <script>
+        document.querySelectorAll(".password-toggle").forEach((toggle) => {
+            toggle.addEventListener("click", () => {
+                const field = document.getElementById(toggle.getAttribute("aria-controls"));
+                const reveal = field.type === "password";
+                field.type = reveal ? "text" : "password";
+                toggle.textContent = reveal ? "Hide password" : "Show password";
+                toggle.setAttribute("aria-pressed", String(reveal));
+            });
+        });
+    </script>
 </body>
 </html>
