@@ -138,6 +138,28 @@
             color: var(--green);
         }
 
+        .cart-nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 11px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--blue) !important;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .cart-nav-link .cart-icon {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .cart-nav-link:hover {
+            border-color: var(--green);
+            background: #f0fdf4;
+        }
+
         .menu-toggle {
             display: none;
             border: 1px solid var(--border);
@@ -1036,6 +1058,10 @@
                 {% if current_user.is_authenticated %}
 
                     {% if current_user.role == 'buyer' %}
+                        <a class="cart-nav-link" href="{{ url_for('request_basket') }}" aria-label="Open request basket">
+                            <span class="cart-icon" aria-hidden="true">🛒</span>
+                            <span>Cart</span>
+                        </a>
                         <a href="{{ url_for('request_product') }}">Request Product</a>
                         <a href="{{ url_for('my_requests') }}">My Requests</a>
                         <a href="{{ url_for('list_quotations') }}">My Quotations</a>
