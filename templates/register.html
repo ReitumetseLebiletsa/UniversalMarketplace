@@ -39,6 +39,20 @@
             font-weight: bold;
         }
 
+        .password-field { display: flex; gap: 8px; align-items: stretch; }
+        .password-field input { flex: 1; min-width: 0; }
+        .password-toggle {
+            width: auto;
+            margin-top: 6px;
+            padding: 0 12px;
+            border: 1px solid #00209F;
+            border-radius: 6px;
+            background: #00209F;
+            color: white;
+            white-space: nowrap;
+            font-size: 14px;
+        }
+
         input, select, textarea {
             display: block;
             width: 100%;
@@ -112,13 +126,21 @@
                autocomplete="email" required>
 
         <label for="password">Password (minimum 12 characters)</label>
-        <input id="password" name="password" type="password"
-               minlength="12" autocomplete="new-password" required>
+        <div class="password-field">
+            <input id="password" name="password" type="password"
+                   minlength="12" autocomplete="new-password" required>
+            <button class="password-toggle" type="button"
+                    aria-controls="password" aria-pressed="false">Show</button>
+        </div>
 
         <label for="confirm_password">Confirm password</label>
-        <input id="confirm_password" name="confirm_password"
-               type="password" minlength="12"
-               autocomplete="new-password" required>
+        <div class="password-field">
+            <input id="confirm_password" name="confirm_password"
+                   type="password" minlength="12"
+                   autocomplete="new-password" required>
+            <button class="password-toggle" type="button"
+                    aria-controls="confirm_password" aria-pressed="false">Show</button>
+        </div>
 
         <hr style="margin-top: 24px; border: 0; border-top: 1px solid #d8e2f5;">
         <h2 style="color: #00209F; font-size: 20px;">Your location</h2>
@@ -173,6 +195,16 @@
             otherCountryInput.value = "";
         }
     }
+
+    document.querySelectorAll(".password-toggle").forEach((toggle) => {
+        toggle.addEventListener("click", () => {
+            const field = document.getElementById(toggle.getAttribute("aria-controls"));
+            const reveal = field.type === "password";
+            field.type = reveal ? "text" : "password";
+            toggle.textContent = reveal ? "Hide" : "Show";
+            toggle.setAttribute("aria-pressed", String(reveal));
+        });
+    });
 
     countrySelect.addEventListener("change", updateOtherCountryField);
     updateOtherCountryField();
