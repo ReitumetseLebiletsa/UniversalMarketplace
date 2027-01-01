@@ -243,6 +243,7 @@ class SourcingRequest(db.Model):
     buyer_name = db.Column(db.String(120), nullable=False)
     buyer_contact = db.Column(db.String(120), nullable=False)
     status = db.Column(db.String(30), default="New", nullable=False)
+    basket_reference = db.Column(db.String(36), nullable=True, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -919,7 +920,17 @@ def initialise_database():
                     connection.execute(text('ALTER TABLE product ADD COLUMN "supplier_id" INTEGER REFERENCES supplier(id)'))
 
         # --------------------------------------------------
-        # 2. SAFE QUOTATION COLUMN MIGRATIONS
+        # 2. SAFE SOURCING REQUEST BASKET MIGRATION
+        # --------------------------------------------------
+        if "sourcing_request" in existing_tables:
+            request_columns = {column["name"] for column in inspector.get_columns("sourcing_request")}
+            if "basket_reference" not in request_columns:
+                with db.engine.begin() as connection:
+                    connection.execute(text('ALTER TABLE sourcing_request ADD COLUMN "basket_reference" VARCHAR(36)'))
+                print("Added sourcing request basket reference column.")
+
+        # --------------------------------------------------
+        # 3. SAFE QUOTATION COLUMN MIGRATIONS
         # --------------------------------------------------
 
         if "quotation" in existing_tables:
@@ -1803,6 +1814,148 @@ def request_product():
         "request_product.html",
         selected_product=selected_product
     )
+
+# --------------------------------------------------
+# BUYER REQUEST BASKET
+# --------------------------------------------------
+
+MAX_BASKET_ITEMS = 20
+
+
+def _get_request_basket():
+    raw = session.get("urm_request_basket", {})
+    basket = {}
+    if isinstance(raw, dict):
+        for product_id, quantity in raw.items():
+            try:
+                pid, qty = int(product_id), int(quantity)
+            except (TypeError, ValueError):
+                continue
+            if pid > 0 and 1 <= qty <= 999:
+                basket[str(pid)] = qty
+    return basket
+
+
+@app.route("/request-basket")
+@login_required
+def request_basket():
+    if current_user.role != "buyer":
+        abort(403)
+    basket = _get_request_basket()
+    products_by_id = {p.id: p for p in Product.query.filter(
+        Product.id.in_([int(pid) for pid in basket]), Product.published.is_(True)
+    ).all()} if basket else {}
+    items = []
+    for pid, qty in basket.items():
+        product = products_by_id.get(int(pid))
+        if product:
+            items.append({"product": product, "quantity": qty})
+    return render_template("request_basket.html", items=items,
+        buyer_name=current_user.username, buyer_contact=current_user.email)
+
+
+@app.route("/request-basket/add/<int:product_id>", methods=["POST"])
+@login_required
+def add_to_request_basket(product_id):
+    if current_user.role != "buyer":
+        abort(403)
+    product = Product.query.filter_by(id=product_id, published=True).first_or_404()
+    try:
+        quantity = int(request.form.get("quantity", "1"))
+    except (TypeError, ValueError):
+        abort(400)
+    basket = _get_request_basket()
+    current_qty = basket.get(str(product.id), 0)
+    if quantity < 1 or quantity > 999 or (len(basket) >= MAX_BASKET_ITEMS and not current_qty):
+        flash("Please choose a valid quantity. A basket can contain up to 20 different products.", "error")
+        return redirect(url_for("product_detail", product_id=product.id))
+    basket[str(product.id)] = current_qty + quantity
+    session["urm_request_basket"] = basket
+    session.modified = True
+    flash(f"{product.name} added to your request basket.", "success")
+    return redirect(url_for("request_basket"))
+
+
+@app.route("/request-basket/update", methods=["POST"])
+@login_required
+def update_request_basket():
+    if current_user.role != "buyer":
+        abort(403)
+    basket = _get_request_basket()
+    product_id = request.form.get("product_id", "", type=str)
+    if product_id not in basket:
+        abort(404)
+    action = request.form.get("action", "update")
+    if action == "remove":
+        basket.pop(product_id, None)
+    else:
+        try:
+            quantity = int(request.form.get("quantity", "0"))
+        except (TypeError, ValueError):
+            quantity = 0
+        if not 1 <= quantity <= 999:
+            flash("Quantity must be between 1 and 999.", "error")
+            return redirect(url_for("request_basket"))
+        basket[product_id] = quantity
+    session["urm_request_basket"] = basket
+    session.modified = True
+    return redirect(url_for("request_basket"))
+
+
+@app.route("/request-basket/submit", methods=["POST"])
+@login_required
+def submit_request_basket():
+    if current_user.role != "buyer":
+        abort(403)
+    basket = _get_request_basket()
+    if not basket:
+        flash("Your request basket is empty.", "error")
+        return redirect(url_for("request_basket"))
+    buyer_name = request.form.get("buyer_name", "").strip()
+    buyer_contact = request.form.get("buyer_contact", "").strip()
+    delivery_country = request.form.get("delivery_country", "").strip()
+    if not buyer_name or len(buyer_name) > 120 or not buyer_contact or len(buyer_contact) > 120:
+        flash("Please enter a valid name and contact detail.", "error")
+        return redirect(url_for("request_basket"))
+    if delivery_country not in {"Lesotho", "South Africa"}:
+        flash("Delivery is currently available only in Lesotho and South Africa.", "error")
+        return redirect(url_for("request_basket"))
+    products = Product.query.filter(
+        Product.id.in_([int(pid) for pid in basket]), Product.published.is_(True)
+    ).all()
+    products_by_id = {p.id: p for p in products}
+    if len(products_by_id) != len(basket):
+        flash("One or more products are no longer available. Please review your basket.", "error")
+        return redirect(url_for("request_basket"))
+    basket_reference = str(uuid.uuid4())
+    try:
+        for pid, quantity in basket.items():
+            product = products_by_id[int(pid)]
+            db.session.add(SourcingRequest(
+                buyer_user_id=current_user.id,
+                product_name=product.name,
+                category=product.category,
+                description=product.description or product.name,
+                quantity=quantity,
+                source_country=product.country or "To be confirmed",
+                delivery_country=delivery_country,
+                target_price=None,
+                currency=product.currency or "ZAR",
+                buyer_name=buyer_name,
+                buyer_contact=buyer_contact,
+                basket_reference=basket_reference,
+            ))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Failed to submit URM request basket.")
+        flash("We could not submit your basket. Please try again.", "error")
+        return redirect(url_for("request_basket"))
+    session.pop("urm_request_basket", None)
+    session.modified = True
+    return render_template("request_basket_success.html",
+        basket_reference=basket_reference, item_count=len(basket))
+
 
 # --------------------------------------------------
 # BUYER'S OWN REQUESTS
@@ -5283,7 +5436,8 @@ def product_detail(product_id):
         published=True
     ).first_or_404()
 
-    return render_template("product_detail.html", product=product)
+    basket_count = sum(int(value) for value in session.get("urm_request_basket", {}).values())
+    return render_template("product_detail.html", product=product, basket_count=basket_count)
 
 
 # --------------------------------------------------
