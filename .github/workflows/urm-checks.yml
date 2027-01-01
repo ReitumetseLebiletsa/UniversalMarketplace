@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/alibaba-style-marketplace]
+    branches: [main, feature/alibaba-style-marketplace, feature/urm-request-basket]
 
 permissions:
   contents: read
