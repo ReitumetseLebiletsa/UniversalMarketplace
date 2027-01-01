@@ -686,6 +686,7 @@
             {% if current_user.is_authenticated %}
 
                 {% if current_user.role == 'buyer' %}
+                    <a href="{{ url_for('request_basket') }}">Request Basket ({{ basket_count|default(0) }})</a>
                     <a href="{{ url_for('request_product') }}">Request Product</a>
                     <a href="{{ url_for('my_requests') }}">My Requests</a>
                     <a href="{{ url_for('my_product_enquiries') }}">My Enquiries</a>
@@ -776,6 +777,16 @@
                 {{ product.currency }} {{ "%.2f"|format(product.price) }}
             </div>
             <p class="price-caption">Listed product price · Final landed cost is confirmed in your quotation.</p>
+            {% if current_user.is_authenticated and current_user.role == 'buyer' %}
+                <form method="POST" action="{{ url_for('add_to_request_basket', product_id=product.id) }}" class="request-basket-add">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="basketQuantity">Quantity to request</label>
+                    <input id="basketQuantity" name="quantity" type="number" min="1" max="999" value="1" required>
+                    <button class="submit-button" type="submit">Add to Request Basket</button>
+                </form>
+            {% elif not current_user.is_authenticated %}
+                <p class="privacy"><a href="{{ url_for('login', next=url_for('product_detail', product_id=product.id)) }}">Log in</a> as a buyer to add this product to your request basket.</p>
+            {% endif %}
 
             <div class="product-facts" aria-label="Product sourcing information">
                 <div class="product-fact">

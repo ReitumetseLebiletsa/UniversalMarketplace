@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/alibaba-style-marketplace]
+    branches: [main, feature/alibaba-style-marketplace, feature/urm-request-basket]
 
 permissions:
   contents: read
@@ -60,4 +60,42 @@ jobs:
           assert invalid_token_response.status_code == 302
           assert "/forgot-password" in invalid_token_response.headers["Location"]
           print("Password recovery route smoke checks passed.")
+
+          # Exercise the complete multi-product request basket without deployment.
+          from app import db, User, Product, SourcingRequest
+          app.config.update(WTF_CSRF_ENABLED=False)
+          with app.app_context():
+              buyer = User(username="basket-ci-buyer", email="basket-ci@example.com")
+              buyer.set_password("ci-test-password")
+              product_a = Product(name="Basket CI Item A", category="Other", description="Test item A", price=100, currency="ZAR", country="South Africa", stock_quantity=10, published=True)
+              product_b = Product(name="Basket CI Item B", category="Other", description="Test item B", price=200, currency="LSL", country="Lesotho", stock_quantity=10, published=True)
+              db.session.add_all([buyer, product_a, product_b])
+              db.session.commit()
+              buyer_id, product_a_id, product_b_id = buyer.id, product_a.id, product_b.id
+
+          with client.session_transaction() as session:
+              session["_user_id"] = str(buyer_id)
+              session["_fresh"] = True
+
+          add_a = client.post(f"/request-basket/add/{product_a_id}", data={"quantity": "2"})
+          assert add_a.status_code == 302
+          add_b = client.post(f"/request-basket/add/{product_b_id}", data={"quantity": "3"})
+          assert add_b.status_code == 302
+          basket_page = client.get("/request-basket")
+          assert basket_page.status_code == 200
+          assert b"Basket CI Item A" in basket_page.data and b"Basket CI Item B" in basket_page.data
+          submit = client.post("/request-basket/submit", data={
+              "buyer_name": "CI Buyer",
+              "buyer_contact": "basket-ci@example.com",
+              "delivery_country": "South Africa",
+          })
+          assert submit.status_code == 200
+          assert b"Basket reference" in submit.data
+          with app.app_context():
+              requests = SourcingRequest.query.filter_by(buyer_user_id=buyer_id).all()
+              assert len(requests) == 2, len(requests)
+              assert requests[0].basket_reference
+              assert requests[0].basket_reference == requests[1].basket_reference
+              assert {item.quantity for item in requests} == {2, 3}
+          print("Multi-product request basket checks passed.")
           PY
