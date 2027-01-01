@@ -1866,7 +1866,7 @@ def add_to_request_basket(product_id):
         abort(400)
     basket = _get_request_basket()
     current_qty = basket.get(str(product.id), 0)
-    if quantity < 1 or quantity > 999 or (len(basket) >= MAX_BASKET_ITEMS and not current_qty):
+    if quantity < 1 or quantity > 999 or current_qty + quantity > 999 or (len(basket) >= MAX_BASKET_ITEMS and not current_qty):
         flash("Please choose a valid quantity. A basket can contain up to 20 different products.", "error")
         return redirect(url_for("product_detail", product_id=product.id))
     basket[str(product.id)] = current_qty + quantity
@@ -5436,7 +5436,7 @@ def product_detail(product_id):
         published=True
     ).first_or_404()
 
-    basket_count = sum(int(value) for value in session.get("urm_request_basket", {}).values())
+    basket_count = sum(_get_request_basket().values())
     return render_template("product_detail.html", product=product, basket_count=basket_count)
 
 
