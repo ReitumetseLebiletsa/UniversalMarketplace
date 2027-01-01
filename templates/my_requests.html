@@ -136,6 +136,7 @@
                                 <th>Request ID</th>
                                 <th>Product</th>
                                 <th>Quantity</th>
+                                <th>Basket reference</th>
                                 <th>Route</th>
                                 <th>Status</th>
                                 <th>Date Submitted</th>
@@ -147,6 +148,7 @@
                                 <td>UM-{{ item.id }}</td>
                                 <td>{{ item.product_name }}</td>
                                 <td>{{ item.quantity }}</td>
+                                <td>{% if item.basket_reference %}<small>{{ item.basket_reference[:8] }}</small>{% else %}—{% endif %}</td>
                                 <td>
                                     {{ item.source_country }}
                                     → {{ item.delivery_country }}
