@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/alibaba-style-marketplace, feature/urm-request-basket]
+    branches: [main, feature/alibaba-style-marketplace, feature/urm-request-basket, feature/urm-global-supplier-applications]
 
 permissions:
   contents: read
@@ -61,9 +61,37 @@ jobs:
           assert "/forgot-password" in invalid_token_response.headers["Location"]
           print("Password recovery route smoke checks passed.")
 
+          # Supplier application page, admin access control, and schema checks.
+          supplier_form = client.get("/supplier-application")
+          assert supplier_form.status_code == 200
+          assert b"Business registration certificate" in supplier_form.data
+          assert b"company_website" in supplier_form.data
+          admin_queue = client.get("/company/supplier-applications")
+          assert admin_queue.status_code in (302, 401)
+          from app import db, SupplierApplication, SupplierApplicationDocument
+          with app.app_context():
+              assert "supplier_application" in db.inspect(db.engine).get_table_names()
+              assert "supplier_application_document" in db.inspect(db.engine).get_table_names()
+              assert "supplier_application_attempt" in db.inspect(db.engine).get_table_names()
+              assert "website_url" in {c["name"] for c in db.inspect(db.engine).get_columns("supplier_application")}
+          print("Supplier application form, admin protection, and schema checks passed.")
+
+          # Verify the persistent public-form rate limit without uploading documents.
+          from datetime import datetime
+          from app import SupplierApplicationAttempt
+          app.config.update(WTF_CSRF_ENABLED=False)
+          form_data = {"form_started": str(int(datetime.utcnow().timestamp()) - 10)}
+          for attempt in range(5):
+              response = client.post("/supplier-application", data=form_data)
+              assert response.status_code == 400, response.status_code
+          blocked = client.post("/supplier-application", data=form_data)
+          assert blocked.status_code == 429, blocked.status_code
+          with app.app_context():
+              assert SupplierApplicationAttempt.query.count() == 5
+          print("Supplier application rate-limit checks passed.")
+
           # Exercise the complete multi-product request basket without deployment.
           from app import db, User, Product, SourcingRequest
-          app.config.update(WTF_CSRF_ENABLED=False)
           with app.app_context():
               buyer = User(username="basket-ci-buyer", email="basket-ci@example.com")
               buyer.set_password("ci-test-password")

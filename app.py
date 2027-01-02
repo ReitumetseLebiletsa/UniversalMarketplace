@@ -4,6 +4,7 @@ import requests
 import uuid
 import math
 from pathlib import Path
+from urllib.parse import urlparse
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
@@ -121,7 +122,7 @@ UPLOAD_FOLDER.mkdir(
 
 app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
 
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB maximum
+app.config["MAX_CONTENT_LENGTH"] = 24 * 1024 * 1024  # Multiple private supplier verification files
 
 
 # --------------------------------------------------
@@ -158,6 +159,8 @@ else:
     )
 
 PAYMENT_PROOF_BUCKET = "payments-proof"
+SUPPLIER_DOCUMENT_BUCKET = "supplier-verification-documents"
+MAX_SUPPLIER_DOCUMENT_SIZE = 5 * 1024 * 1024
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 ALLOWED_PAYMENT_PROOF_EXTENSIONS = {
@@ -264,6 +267,44 @@ class Supplier(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+
+
+class SupplierApplication(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    business_name = db.Column(db.String(150), nullable=False)
+    country = db.Column(db.String(100), nullable=False)
+    currency = db.Column(db.String(3), nullable=False, default="USD")
+    representative_name = db.Column(db.String(120), nullable=False)
+    representative_is_owner = db.Column(db.Boolean, nullable=False, default=True)
+    email = db.Column(db.String(150), nullable=False)
+    phone = db.Column(db.String(80), nullable=False)
+    business_address = db.Column(db.Text, nullable=False)
+    product_categories = db.Column(db.String(500), nullable=False)
+    delivery_countries = db.Column(db.String(1000), nullable=False)
+    website_url = db.Column(db.String(300), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="Pending", index=True)
+    privacy_consent_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    admin_notes = db.Column(db.Text, nullable=True)
+    supplier_id = db.Column(db.Integer, db.ForeignKey("supplier.id"), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    supplier = db.relationship("Supplier")
+    documents = db.relationship("SupplierApplicationDocument", backref="application", cascade="all, delete-orphan")
+
+class SupplierApplicationDocument(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    application_id = db.Column(db.Integer, db.ForeignKey("supplier_application.id"), nullable=False, index=True)
+    document_type = db.Column(db.String(40), nullable=False)
+    original_filename = db.Column(db.String(255), nullable=False)
+    storage_path = db.Column(db.String(500), nullable=False, unique=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class SupplierApplicationAttempt(db.Model):
+    """Short-lived hashed network identifiers used to limit public form submissions."""
+    id = db.Column(db.Integer, primary_key=True)
+    client_hash = db.Column(db.String(64), nullable=False, index=True)
+    attempted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 
 # --------------------------------------------------
 # POTENTIAL SUPPLIER MODEL — UNVERIFIED SOURCING LEADS
@@ -912,6 +953,12 @@ def initialise_database():
                     connection.execute(text('ALTER TABLE supplier ADD COLUMN "public_description" TEXT'))
                 if "storefront_enabled" not in supplier_columns:
                     connection.execute(text('ALTER TABLE supplier ADD COLUMN "storefront_enabled" BOOLEAN NOT NULL DEFAULT FALSE'))
+
+        if "supplier_application" in existing_tables:
+            application_columns = {column["name"] for column in inspector.get_columns("supplier_application")}
+            if "website_url" not in application_columns:
+                with db.engine.begin() as connection:
+                    connection.execute(text('ALTER TABLE supplier_application ADD COLUMN "website_url" VARCHAR(300)'))
 
         if "product" in existing_tables:
             product_columns = {column["name"] for column in inspector.get_columns("product")}
@@ -2127,6 +2174,237 @@ def delete_buyer_account(buyer_id):
         )
 
     return redirect(url_for("buyer_accounts"))
+
+
+@app.route("/supplier-application", methods=["GET", "POST"])
+def supplier_application():
+    required = {"business_registration": "Business registration certificate", "representative_id": "Owner or representative ID/passport", "address_proof": "Proof of business address"}
+    if request.method == "POST":
+        retry_form_started = int(datetime.utcnow().timestamp())
+
+        # Persistent per-browser-session rate limit: five attempts per hour.
+        # A signed session token avoids treating everyone behind a shared
+        # network/proxy as the same visitor; only its keyed hash is stored.
+        now = datetime.utcnow()
+        session_token = session.setdefault("supplier_application_rate_key", uuid.uuid4().hex)
+        client_hash = hashlib.sha256(
+            (str(app.config["SECRET_KEY"]) + ":" + session_token).encode("utf-8")
+        ).hexdigest()
+        try:
+            SupplierApplicationAttempt.query.filter(
+                SupplierApplicationAttempt.attempted_at < now - timedelta(days=1)
+            ).delete(synchronize_session=False)
+            recent_attempts = SupplierApplicationAttempt.query.filter(
+                SupplierApplicationAttempt.client_hash == client_hash,
+                SupplierApplicationAttempt.attempted_at >= now - timedelta(hours=1),
+            ).count()
+            if recent_attempts >= 5:
+                db.session.commit()
+                flash("Too many attempts. Please wait before submitting another application.", "error")
+                return render_template(
+                    "supplier_application.html",
+                    values=request.form,
+                    form_started=retry_form_started,
+                ), 429
+            db.session.add(SupplierApplicationAttempt(client_hash=client_hash, attempted_at=now))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Supplier application rate-limit check failed")
+            flash("We cannot accept applications right now. Please try again later.", "error")
+            return render_template(
+                "supplier_application.html",
+                values=request.form,
+                form_started=retry_form_started,
+            ), 503
+
+        # Honeypot and minimum completion time are additional bot checks.
+        if request.form.get("company_website", "").strip():
+            return render_template("supplier_application_received.html", business_name="Your"), 200
+        try:
+            form_started = int(request.form.get("form_started", "0"))
+        except (TypeError, ValueError):
+            form_started = 0
+        if not form_started or datetime.utcnow().timestamp() - form_started < 4:
+            flash("Please review the form and try submitting again.", "error")
+            return render_template("supplier_application.html", values=request.form, form_started=retry_form_started), 400
+        keys = ["business_name", "country", "representative_name", "email", "phone", "business_address", "product_categories", "delivery_countries"]
+        values = {key: request.form.get(key, "").strip() for key in keys}
+        website = request.form.get("website", "").strip()
+        parsed_website = urlparse(website) if website else None
+        if website and (
+            len(website) > 300
+            or parsed_website.scheme not in {"https", "http"}
+            or not parsed_website.netloc
+            or not parsed_website.hostname
+        ):
+            flash("Enter a valid website URL beginning with https:// or http://.", "error")
+            return render_template("supplier_application.html", values={**values, "website": website}, form_started=retry_form_started), 400
+        currency = request.form.get("currency", "USD").upper()
+        is_owner = request.form.get("representative_is_owner") == "yes"
+        supported = {"LSL","ZAR","USD","EUR","GBP","CNY","INR","AED","JPY","AUD","CAD","CHF","SGD","BWP","MZN","ZMW"}
+        if any(not values[k] for k in keys) or currency not in supported:
+            flash("Please complete all required details and choose a supported currency.", "error")
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
+        if request.form.get("privacy_consent") != "yes":
+            flash("Please agree to the document-handling notice.", "error")
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
+        uploads = {}
+        for key, label in required.items():
+            f = request.files.get(key)
+            if not f or not f.filename:
+                flash(label + " is required.", "error")
+                return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
+            uploads[key] = f
+        for key in ("tax_certificate", "authorisation_letter"):
+            f = request.files.get(key)
+            if f and f.filename:
+                uploads[key] = f
+        if not is_owner and "authorisation_letter" not in uploads:
+            flash("An authorisation letter is required when you are not the owner.", "error")
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
+        if supabase is None:
+            flash("Private document storage is temporarily unavailable.", "error")
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 503
+        application = SupplierApplication(
+            business_name=values["business_name"][:150], country=values["country"][:100],
+            currency=currency, representative_name=values["representative_name"][:120],
+            representative_is_owner=is_owner, email=values["email"][:150], phone=values["phone"][:80],
+            business_address=values["business_address"], product_categories=values["product_categories"][:500],
+            delivery_countries=values["delivery_countries"][:1000], website_url=website or None, status="Pending")
+        uploaded = []
+        try:
+            db.session.add(application)
+            db.session.flush()
+            for key, f in uploads.items():
+                filename = secure_filename(f.filename or "")[:255]
+                ext = Path(filename).suffix.lower()
+                raw = f.read(MAX_SUPPLIER_DOCUMENT_SIZE + 1)
+                if not filename or len(raw) > MAX_SUPPLIER_DOCUMENT_SIZE:
+                    raise ValueError("Each document must be no larger than 5 MB.")
+                signatures = {".pdf": b"%PDF-", ".jpg": bytes.fromhex("ffd8ff"), ".jpeg": bytes.fromhex("ffd8ff"), ".png": bytes.fromhex("89504e470d0a1a0a")}
+                if ext not in signatures or not raw.startswith(signatures[ext]):
+                    raise ValueError("Only valid PDF, JPG and PNG documents are accepted.")
+                path = f"applications/{application.id}/{uuid.uuid4().hex}{ext}"
+                mime = {".pdf":"application/pdf", ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".png":"image/png"}[ext]
+                supabase.storage.from_(SUPPLIER_DOCUMENT_BUCKET).upload(path, raw, {"content-type": mime, "upsert": "false"})
+                uploaded.append(path)
+                db.session.add(SupplierApplicationDocument(application_id=application.id, document_type=key, original_filename=filename, storage_path=path))
+            db.session.commit()
+        except Exception as error:
+            db.session.rollback()
+            for path in uploaded:
+                try:
+                    supabase.storage.from_(SUPPLIER_DOCUMENT_BUCKET).remove([path])
+                except Exception:
+                    current_app.logger.exception("Could not clean up supplier document")
+            if isinstance(error, ValueError):
+                flash(str(error), "error")
+            else:
+                current_app.logger.exception("Supplier application submission failed")
+                flash("We could not submit the application. Please try again.", "error")
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
+        return render_template("supplier_application_received.html", business_name=application.business_name)
+    return render_template("supplier_application.html", values={}, form_started=int(datetime.utcnow().timestamp()))
+
+@app.route("/company/supplier-applications")
+@admin_required
+def supplier_applications_admin():
+    applications = SupplierApplication.query.order_by(SupplierApplication.created_at.desc()).all()
+    return render_template("supplier_applications_admin.html", applications=applications, retention_days=90)
+
+@app.route("/company/supplier-applications/<int:application_id>/delete", methods=["POST"])
+@admin_required
+def delete_supplier_application(application_id):
+    application = db.session.get(SupplierApplication, application_id)
+    if application is None:
+        abort(404)
+    cutoff = datetime.utcnow() - timedelta(days=90)
+    if application.status == "Pending" or application.reviewed_at is None or application.reviewed_at > cutoff:
+        flash("Applications can only be deleted after review and a 90-day retention period.", "error")
+        return redirect(url_for("supplier_applications_admin"))
+    if supabase is None and application.documents:
+        flash("Private document storage is unavailable; nothing was deleted.", "error")
+        return redirect(url_for("supplier_applications_admin"))
+    paths = [d.storage_path for d in application.documents]
+    try:
+        if paths:
+            removed = supabase.storage.from_(SUPPLIER_DOCUMENT_BUCKET).remove(paths)
+            # Supabase returns the objects actually removed. Keep the database
+            # record if the response is missing or does not confirm every path.
+            if isinstance(removed, dict):
+                removed_items = removed.get("data")
+            else:
+                removed_items = removed
+            if not isinstance(removed_items, list):
+                raise RuntimeError("Storage did not confirm document deletion.")
+            removed_names = set()
+            for item in removed_items:
+                if isinstance(item, dict):
+                    name = item.get("name") or item.get("path")
+                else:
+                    name = getattr(item, "name", None) or getattr(item, "path", None)
+                if name:
+                    removed_names.add(name)
+            if not set(paths).issubset(removed_names):
+                raise RuntimeError("Storage did not confirm deletion of every document.")
+        db.session.delete(application)
+        db.session.commit()
+        flash("Application and its private verification documents were deleted.", "success")
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Supplier application retention deletion failed")
+        flash("Deletion failed. Please retry after checking private storage.", "error")
+    return redirect(url_for("supplier_applications_admin"))
+
+@app.route("/company/supplier-applications/<int:application_id>/documents/<int:document_id>")
+@admin_required
+def supplier_application_document(application_id, document_id):
+    document = SupplierApplicationDocument.query.filter_by(id=document_id, application_id=application_id).first_or_404()
+    if supabase is None:
+        abort(503)
+    try:
+        result = supabase.storage.from_(SUPPLIER_DOCUMENT_BUCKET).create_signed_url(document.storage_path, 60)
+        signed_url = result.get("signedURL") or result.get("signedUrl")
+        if not signed_url:
+            abort(503)
+        return redirect(signed_url)
+    except Exception:
+        current_app.logger.exception("Could not create private supplier document link")
+        abort(503)
+
+@app.route("/company/supplier-applications/<int:application_id>/review", methods=["POST"])
+@admin_required
+def review_supplier_application(application_id):
+    application = db.session.get(SupplierApplication, application_id)
+    if application is None:
+        abort(404)
+    decision = request.form.get("decision")
+    notes = request.form.get("admin_notes", "").strip()
+    if application.status != "Pending" or decision not in {"approve", "reject"} or len(notes) > 2000:
+        flash("This review action is invalid or the application is no longer pending.", "error")
+        return redirect(url_for("supplier_applications_admin"))
+    try:
+        if decision == "approve":
+            supplier = Supplier(name=application.business_name[:150], country=application.country[:50],
+                default_currency=application.currency, contact_name=application.representative_name[:120],
+                contact_details=application.email[:150], notes="Applicant phone: " + application.phone[:80],
+                storefront_enabled=False)
+            db.session.add(supplier)
+            db.session.flush()
+            application.supplier_id = supplier.id
+            application.status = "Approved"
+        else:
+            application.status = "Rejected"
+        application.admin_notes = notes or None
+        application.reviewed_at = datetime.utcnow()
+        db.session.commit()
+        flash("Application " + application.status.lower() + ". Storefront remains disabled until separately enabled.", "success")
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Supplier application review failed")
+        flash("The application could not be updated.", "error")
+    return redirect(url_for("supplier_applications_admin"))
 
 # --------------------------------------------------
 # SUPPLIER MANAGEMENT
