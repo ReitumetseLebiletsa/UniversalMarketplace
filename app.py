@@ -2172,6 +2172,7 @@ def delete_buyer_account(buyer_id):
 def supplier_application():
     required = {"business_registration": "Business registration certificate", "representative_id": "Owner or representative ID/passport", "address_proof": "Proof of business address"}
     if request.method == "POST":
+        retry_form_started = int(datetime.utcnow().timestamp())
         # Lightweight bot friction: hidden honeypot and a minimum form completion time.
         if request.form.get("company_website", "").strip():
             return render_template("supplier_application_received.html", business_name="Your"), 200
@@ -2181,28 +2182,28 @@ def supplier_application():
             form_started = 0
         if not form_started or datetime.utcnow().timestamp() - form_started < 4:
             flash("Please review the form and try submitting again.", "error")
-            return render_template("supplier_application.html", values=request.form), 400
+            return render_template("supplier_application.html", values=request.form, form_started=retry_form_started), 400
         keys = ["business_name", "country", "representative_name", "email", "phone", "business_address", "product_categories", "delivery_countries"]
         values = {key: request.form.get(key, "").strip() for key in keys}
         website = request.form.get("website", "").strip()
         if website and (len(website) > 300 or not website.startswith(("https://", "http://"))):
             flash("Enter a valid website URL beginning with https:// or http://.", "error")
-            return render_template("supplier_application.html", values={**values, "website": website}), 400
+            return render_template("supplier_application.html", values={**values, "website": website}, form_started=retry_form_started), 400
         currency = request.form.get("currency", "USD").upper()
         is_owner = request.form.get("representative_is_owner") == "yes"
         supported = {"LSL","ZAR","USD","EUR","GBP","CNY","INR","AED","JPY","AUD","CAD","CHF","SGD","BWP","MZN","ZMW"}
         if any(not values[k] for k in keys) or currency not in supported:
             flash("Please complete all required details and choose a supported currency.", "error")
-            return render_template("supplier_application.html", values=values), 400
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
         if request.form.get("privacy_consent") != "yes":
             flash("Please agree to the document-handling notice.", "error")
-            return render_template("supplier_application.html", values=values), 400
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
         uploads = {}
         for key, label in required.items():
             f = request.files.get(key)
             if not f or not f.filename:
                 flash(label + " is required.", "error")
-                return render_template("supplier_application.html", values=values), 400
+                return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
             uploads[key] = f
         for key in ("tax_certificate", "authorisation_letter"):
             f = request.files.get(key)
@@ -2210,10 +2211,10 @@ def supplier_application():
                 uploads[key] = f
         if not is_owner and "authorisation_letter" not in uploads:
             flash("An authorisation letter is required when you are not the owner.", "error")
-            return render_template("supplier_application.html", values=values), 400
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
         if supabase is None:
             flash("Private document storage is temporarily unavailable.", "error")
-            return render_template("supplier_application.html", values=values), 503
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 503
         application = SupplierApplication(
             business_name=values["business_name"][:150], country=values["country"][:100],
             currency=currency, representative_name=values["representative_name"][:120],
@@ -2251,7 +2252,7 @@ def supplier_application():
             else:
                 current_app.logger.exception("Supplier application submission failed")
                 flash("We could not submit the application. Please try again.", "error")
-            return render_template("supplier_application.html", values=values), 400
+            return render_template("supplier_application.html", values=values, form_started=retry_form_started), 400
         return render_template("supplier_application_received.html", business_name=application.business_name)
     return render_template("supplier_application.html", values={}, form_started=int(datetime.utcnow().timestamp()))
 
