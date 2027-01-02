@@ -72,12 +72,26 @@ jobs:
           with app.app_context():
               assert "supplier_application" in db.inspect(db.engine).get_table_names()
               assert "supplier_application_document" in db.inspect(db.engine).get_table_names()
+              assert "supplier_application_attempt" in db.inspect(db.engine).get_table_names()
               assert "website_url" in {c["name"] for c in db.inspect(db.engine).get_columns("supplier_application")}
           print("Supplier application form, admin protection, and schema checks passed.")
 
+          # Verify the persistent public-form rate limit without uploading documents.
+          from datetime import datetime
+          from app import SupplierApplicationAttempt
+          app.config.update(WTF_CSRF_ENABLED=False)
+          form_data = {"form_started": str(int(datetime.utcnow().timestamp()) - 10)}
+          for attempt in range(5):
+              response = client.post("/supplier-application", data=form_data)
+              assert response.status_code == 400, response.status_code
+          blocked = client.post("/supplier-application", data=form_data)
+          assert blocked.status_code == 429, blocked.status_code
+          with app.app_context():
+              assert SupplierApplicationAttempt.query.count() == 5
+          print("Supplier application rate-limit checks passed.")
+
           # Exercise the complete multi-product request basket without deployment.
           from app import db, User, Product, SourcingRequest
-          app.config.update(WTF_CSRF_ENABLED=False)
           with app.app_context():
               buyer = User(username="basket-ci-buyer", email="basket-ci@example.com")
               buyer.set_password("ci-test-password")
