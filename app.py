@@ -4,6 +4,7 @@ import requests
 import uuid
 import math
 from pathlib import Path
+from urllib.parse import urlparse
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
@@ -297,6 +298,13 @@ class SupplierApplicationDocument(db.Model):
     original_filename = db.Column(db.String(255), nullable=False)
     storage_path = db.Column(db.String(500), nullable=False, unique=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class SupplierApplicationAttempt(db.Model):
+    """Short-lived hashed network identifiers used to limit public form submissions."""
+    id = db.Column(db.Integer, primary_key=True)
+    ip_hash = db.Column(db.String(64), nullable=False, index=True)
+    attempted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 
 # --------------------------------------------------
 # POTENTIAL SUPPLIER MODEL — UNVERIFIED SOURCING LEADS
@@ -2173,7 +2181,43 @@ def supplier_application():
     required = {"business_registration": "Business registration certificate", "representative_id": "Owner or representative ID/passport", "address_proof": "Proof of business address"}
     if request.method == "POST":
         retry_form_started = int(datetime.utcnow().timestamp())
-        # Lightweight bot friction: hidden honeypot and a minimum form completion time.
+
+        # Persistent per-IP rate limit: five attempts per hour. Only a keyed hash
+        # is stored, and old hashes are pruned during subsequent submissions.
+        now = datetime.utcnow()
+        remote_ip = request.remote_addr or "unknown"
+        ip_hash = hashlib.sha256(
+            (str(app.config["SECRET_KEY"]) + ":" + remote_ip).encode("utf-8")
+        ).hexdigest()
+        try:
+            SupplierApplicationAttempt.query.filter(
+                SupplierApplicationAttempt.attempted_at < now - timedelta(days=1)
+            ).delete(synchronize_session=False)
+            recent_attempts = SupplierApplicationAttempt.query.filter(
+                SupplierApplicationAttempt.ip_hash == ip_hash,
+                SupplierApplicationAttempt.attempted_at >= now - timedelta(hours=1),
+            ).count()
+            if recent_attempts >= 5:
+                db.session.commit()
+                flash("Too many attempts. Please wait before submitting another application.", "error")
+                return render_template(
+                    "supplier_application.html",
+                    values=request.form,
+                    form_started=retry_form_started,
+                ), 429
+            db.session.add(SupplierApplicationAttempt(ip_hash=ip_hash, attempted_at=now))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Supplier application rate-limit check failed")
+            flash("We cannot accept applications right now. Please try again later.", "error")
+            return render_template(
+                "supplier_application.html",
+                values=request.form,
+                form_started=retry_form_started,
+            ), 503
+
+        # Honeypot and minimum completion time are additional bot checks.
         if request.form.get("company_website", "").strip():
             return render_template("supplier_application_received.html", business_name="Your"), 200
         try:
@@ -2186,7 +2230,13 @@ def supplier_application():
         keys = ["business_name", "country", "representative_name", "email", "phone", "business_address", "product_categories", "delivery_countries"]
         values = {key: request.form.get(key, "").strip() for key in keys}
         website = request.form.get("website", "").strip()
-        if website and (len(website) > 300 or not website.startswith(("https://", "http://"))):
+        parsed_website = urlparse(website) if website else None
+        if website and (
+            len(website) > 300
+            or parsed_website.scheme not in {"https", "http"}
+            or not parsed_website.netloc
+            or not parsed_website.hostname
+        ):
             flash("Enter a valid website URL beginning with https:// or http://.", "error")
             return render_template("supplier_application.html", values={**values, "website": website}, form_started=retry_form_started), 400
         currency = request.form.get("currency", "USD").upper()
@@ -2278,7 +2328,25 @@ def delete_supplier_application(application_id):
     paths = [d.storage_path for d in application.documents]
     try:
         if paths:
-            supabase.storage.from_(SUPPLIER_DOCUMENT_BUCKET).remove(paths)
+            removed = supabase.storage.from_(SUPPLIER_DOCUMENT_BUCKET).remove(paths)
+            # Supabase returns the objects actually removed. Keep the database
+            # record if the response is missing or does not confirm every path.
+            if isinstance(removed, dict):
+                removed_items = removed.get("data")
+            else:
+                removed_items = removed
+            if not isinstance(removed_items, list):
+                raise RuntimeError("Storage did not confirm document deletion.")
+            removed_names = set()
+            for item in removed_items:
+                if isinstance(item, dict):
+                    name = item.get("name") or item.get("path")
+                else:
+                    name = getattr(item, "name", None) or getattr(item, "path", None)
+                if name:
+                    removed_names.add(name)
+            if not set(paths).issubset(removed_names):
+                raise RuntimeError("Storage did not confirm deletion of every document.")
         db.session.delete(application)
         db.session.commit()
         flash("Application and its private verification documents were deleted.", "success")
