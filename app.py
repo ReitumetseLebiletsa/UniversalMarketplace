@@ -303,7 +303,7 @@ class SupplierApplicationDocument(db.Model):
 class SupplierApplicationAttempt(db.Model):
     """Short-lived hashed network identifiers used to limit public form submissions."""
     id = db.Column(db.Integer, primary_key=True)
-    ip_hash = db.Column(db.String(64), nullable=False, index=True)
+    client_hash = db.Column(db.String(64), nullable=False, index=True)
     attempted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 
 # --------------------------------------------------
@@ -2182,19 +2182,20 @@ def supplier_application():
     if request.method == "POST":
         retry_form_started = int(datetime.utcnow().timestamp())
 
-        # Persistent per-IP rate limit: five attempts per hour. Only a keyed hash
-        # is stored, and old hashes are pruned during subsequent submissions.
+        # Persistent per-browser-session rate limit: five attempts per hour.
+        # A signed session token avoids treating everyone behind a shared
+        # network/proxy as the same visitor; only its keyed hash is stored.
         now = datetime.utcnow()
-        remote_ip = request.remote_addr or "unknown"
-        ip_hash = hashlib.sha256(
-            (str(app.config["SECRET_KEY"]) + ":" + remote_ip).encode("utf-8")
+        session_token = session.setdefault("supplier_application_rate_key", uuid.uuid4().hex)
+        client_hash = hashlib.sha256(
+            (str(app.config["SECRET_KEY"]) + ":" + session_token).encode("utf-8")
         ).hexdigest()
         try:
             SupplierApplicationAttempt.query.filter(
                 SupplierApplicationAttempt.attempted_at < now - timedelta(days=1)
             ).delete(synchronize_session=False)
             recent_attempts = SupplierApplicationAttempt.query.filter(
-                SupplierApplicationAttempt.ip_hash == ip_hash,
+                SupplierApplicationAttempt.client_hash == client_hash,
                 SupplierApplicationAttempt.attempted_at >= now - timedelta(hours=1),
             ).count()
             if recent_attempts >= 5:
@@ -2205,7 +2206,7 @@ def supplier_application():
                     values=request.form,
                     form_started=retry_form_started,
                 ), 429
-            db.session.add(SupplierApplicationAttempt(ip_hash=ip_hash, attempted_at=now))
+            db.session.add(SupplierApplicationAttempt(client_hash=client_hash, attempted_at=now))
             db.session.commit()
         except Exception:
             db.session.rollback()
