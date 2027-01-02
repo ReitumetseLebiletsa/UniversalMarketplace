@@ -68,7 +68,7 @@ jobs:
           assert b"company_website" in supplier_form.data
           admin_queue = client.get("/company/supplier-applications")
           assert admin_queue.status_code in (302, 401)
-          from app import SupplierApplication, SupplierApplicationDocument
+          from app import db, SupplierApplication, SupplierApplicationDocument
           with app.app_context():
               assert "supplier_application" in db.inspect(db.engine).get_table_names()
               assert "supplier_application_document" in db.inspect(db.engine).get_table_names()
