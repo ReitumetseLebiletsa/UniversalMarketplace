@@ -280,6 +280,7 @@ class SupplierApplication(db.Model):
     business_address = db.Column(db.Text, nullable=False)
     product_categories = db.Column(db.String(500), nullable=False)
     delivery_countries = db.Column(db.String(1000), nullable=False)
+    website_url = db.Column(db.String(300), nullable=True)
     status = db.Column(db.String(20), nullable=False, default="Pending", index=True)
     privacy_consent_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     admin_notes = db.Column(db.Text, nullable=True)
@@ -944,6 +945,12 @@ def initialise_database():
                     connection.execute(text('ALTER TABLE supplier ADD COLUMN "public_description" TEXT'))
                 if "storefront_enabled" not in supplier_columns:
                     connection.execute(text('ALTER TABLE supplier ADD COLUMN "storefront_enabled" BOOLEAN NOT NULL DEFAULT FALSE'))
+
+        if "supplier_application" in existing_tables:
+            application_columns = {column["name"] for column in inspector.get_columns("supplier_application")}
+            if "website_url" not in application_columns:
+                with db.engine.begin() as connection:
+                    connection.execute(text('ALTER TABLE supplier_application ADD COLUMN "website_url" VARCHAR(300)'))
 
         if "product" in existing_tables:
             product_columns = {column["name"] for column in inspector.get_columns("product")}
@@ -2165,8 +2172,22 @@ def delete_buyer_account(buyer_id):
 def supplier_application():
     required = {"business_registration": "Business registration certificate", "representative_id": "Owner or representative ID/passport", "address_proof": "Proof of business address"}
     if request.method == "POST":
+        # Lightweight bot friction: hidden honeypot and a minimum form completion time.
+        if request.form.get("company_website", "").strip():
+            return render_template("supplier_application_received.html", business_name="Your"), 200
+        try:
+            form_started = int(request.form.get("form_started", "0"))
+        except (TypeError, ValueError):
+            form_started = 0
+        if not form_started or datetime.utcnow().timestamp() - form_started < 4:
+            flash("Please review the form and try submitting again.", "error")
+            return render_template("supplier_application.html", values=request.form), 400
         keys = ["business_name", "country", "representative_name", "email", "phone", "business_address", "product_categories", "delivery_countries"]
         values = {key: request.form.get(key, "").strip() for key in keys}
+        website = request.form.get("website", "").strip()
+        if website and (len(website) > 300 or not website.startswith(("https://", "http://"))):
+            flash("Enter a valid website URL beginning with https:// or http://.", "error")
+            return render_template("supplier_application.html", values={**values, "website": website}), 400
         currency = request.form.get("currency", "USD").upper()
         is_owner = request.form.get("representative_is_owner") == "yes"
         supported = {"LSL","ZAR","USD","EUR","GBP","CNY","INR","AED","JPY","AUD","CAD","CHF","SGD","BWP","MZN","ZMW"}
@@ -2198,7 +2219,7 @@ def supplier_application():
             currency=currency, representative_name=values["representative_name"][:120],
             representative_is_owner=is_owner, email=values["email"][:150], phone=values["phone"][:80],
             business_address=values["business_address"], product_categories=values["product_categories"][:500],
-            delivery_countries=values["delivery_countries"][:1000], status="Pending")
+            delivery_countries=values["delivery_countries"][:1000], website_url=website or None, status="Pending")
         uploaded = []
         try:
             db.session.add(application)
@@ -2232,13 +2253,39 @@ def supplier_application():
                 flash("We could not submit the application. Please try again.", "error")
             return render_template("supplier_application.html", values=values), 400
         return render_template("supplier_application_received.html", business_name=application.business_name)
-    return render_template("supplier_application.html", values={})
+    return render_template("supplier_application.html", values={}, form_started=int(datetime.utcnow().timestamp()))
 
 @app.route("/company/supplier-applications")
 @admin_required
 def supplier_applications_admin():
     applications = SupplierApplication.query.order_by(SupplierApplication.created_at.desc()).all()
-    return render_template("supplier_applications_admin.html", applications=applications)
+    return render_template("supplier_applications_admin.html", applications=applications, retention_days=90)
+
+@app.route("/company/supplier-applications/<int:application_id>/delete", methods=["POST"])
+@admin_required
+def delete_supplier_application(application_id):
+    application = db.session.get(SupplierApplication, application_id)
+    if application is None:
+        abort(404)
+    cutoff = datetime.utcnow() - timedelta(days=90)
+    if application.status == "Pending" or application.reviewed_at is None or application.reviewed_at > cutoff:
+        flash("Applications can only be deleted after review and a 90-day retention period.", "error")
+        return redirect(url_for("supplier_applications_admin"))
+    if supabase is None and application.documents:
+        flash("Private document storage is unavailable; nothing was deleted.", "error")
+        return redirect(url_for("supplier_applications_admin"))
+    paths = [d.storage_path for d in application.documents]
+    try:
+        if paths:
+            supabase.storage.from_(SUPPLIER_DOCUMENT_BUCKET).remove(paths)
+        db.session.delete(application)
+        db.session.commit()
+        flash("Application and its private verification documents were deleted.", "success")
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Supplier application retention deletion failed")
+        flash("Deletion failed. Please retry after checking private storage.", "error")
+    return redirect(url_for("supplier_applications_admin"))
 
 @app.route("/company/supplier-applications/<int:application_id>/documents/<int:document_id>")
 @admin_required
